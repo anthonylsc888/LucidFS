@@ -43,7 +43,7 @@ jobs:
         run: npm run build
 
       - name: Build LucidFS app (release)
-        run: cargo build -p lucidfs-desktop --release
+        run: cargo build -p lucidfs-desktop --release --features tauri/custom-protocol
 
       - name: Prepare installer payload
         shell: pwsh
@@ -53,7 +53,7 @@ jobs:
 
       - name: Build custom LucidFS Setup installer
         working-directory: installer
-        run: cargo build --release
+        run: cargo build --release --features tauri/custom-protocol
 
       - name: Rename installer artifact
         shell: pwsh
