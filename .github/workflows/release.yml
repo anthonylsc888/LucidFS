@@ -2,6 +2,8 @@ name: Release LucidFS
 
 on:
   push:
+    branches:
+      - main
     tags:
       - "v*"
   workflow_dispatch:
@@ -10,8 +12,9 @@ permissions:
   contents: write
 
 jobs:
-  build-windows:
+  build-installer:
     runs-on: windows-latest
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
 
     steps:
       - name: Checkout repository
@@ -29,19 +32,40 @@ jobs:
       - name: Rust cache
         uses: swatinem/rust-cache@v2
         with:
-          workspaces: ". -> target"
+          workspaces: |
+            . -> target
+            installer -> installer/target
 
       - name: Install frontend dependencies
         run: npm ci
 
-      - name: Build Tauri app & NSIS installer
-        uses: tauri-apps/tauri-action@v0
+      - name: Build frontend (app, editor, installer)
+        run: npm run build
+
+      - name: Build LucidFS app (release)
+        run: cargo build -p lucidfs-desktop --release
+
+      - name: Prepare installer payload
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path installer/payload | Out-Null
+          Copy-Item target/release/lucidfs-desktop.exe installer/payload/LucidFS.exe -Force
+
+      - name: Build custom LucidFS Setup installer
+        working-directory: installer
+        run: cargo build --release
+
+      - name: Rename installer artifact
+        shell: pwsh
+        run: |
+          Copy-Item installer/target/release/lucidfs-installer.exe LucidFS-Setup.exe -Force
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tagName: ${{ github.ref_name }}
-          releaseName: "LucidFS ${{ github.ref_name }}"
-          releaseBody: "Download the Windows installer (`LucidFS_*_x64-setup.exe`) below to install or update LucidFS."
-          releaseDraft: false
-          prerelease: false
-          args: --bundles nsis
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v0.1.0' }}
+          name: "LucidFS ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v0.1.0' }}"
+          body: "Download **LucidFS-Setup.exe** below to install or update LucidFS on Windows."
+          files: LucidFS-Setup.exe

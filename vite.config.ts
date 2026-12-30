@@ -11,6 +11,7 @@ export default defineConfig({
       input: {
         main: path.resolve(__dirname, "index.html"),
         editor: path.resolve(__dirname, "editor.html"),
+        installer: path.resolve(__dirname, "installer.html"),
       },
     },
   },
