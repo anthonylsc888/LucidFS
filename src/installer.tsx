@@ -243,9 +243,7 @@ function InstallerApp() {
               transition={{ duration: 0.2 }}
               className="flex-1 flex flex-col items-center justify-center text-center gap-4"
             >
-              <div className="w-12 h-12 rounded-2xl bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center">
-                <Check className="w-6 h-6 text-emerald-400" />
-              </div>
+              <Check className="w-9 h-9 text-emerald-400 stroke-[2]" />
               <div>
                 <h2 className="text-base font-semibold text-white">
                   LucidFS est installé
@@ -281,6 +279,7 @@ function InstallerApp() {
               animate={{ opacity: 1 }}
               className="flex-1 flex flex-col items-center justify-center text-center gap-4"
             >
+              <X className="w-9 h-9 text-rose-400 stroke-[2]" />
               <h2 className="text-base font-semibold text-rose-400">
                 Erreur d&apos;installation
               </h2>
