@@ -1,0 +1,13 @@
+[package]
+name = "lucidfs-ftp"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+chrono.workspace = true
+lucidfs-core = { path = "../lucidfs-core" }
+lucidfs-vault = { path = "../lucidfs-vault" }
+suppaftp = { version = "6", features = ["native-tls"] }
+tokio.workspace = true

@@ -1,0 +1,19 @@
+[package]
+name = "lucidfs-sftp"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+base64.workspace = true
+chrono.workspace = true
+lucidfs-core = { path = "../lucidfs-core" }
+lucidfs-vault = { path = "../lucidfs-vault" }
+russh.workspace = true
+russh-keys.workspace = true
+russh-sftp.workspace = true
+serde.workspace = true
+sha2.workspace = true
+tokio.workspace = true
+tracing.workspace = true

@@ -1,0 +1,16 @@
+[package]
+name = "lucidfs-cloud"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+chrono.workspace = true
+hmac = "0.12"
+lucidfs-core = { path = "../lucidfs-core" }
+lucidfs-vault = { path = "../lucidfs-vault" }
+reqwest = { version = "0.12", default-features = false, features = ["native-tls", "stream"] }
+sha2.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true

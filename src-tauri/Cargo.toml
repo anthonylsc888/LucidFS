@@ -1,0 +1,29 @@
+[package]
+name = "lucidfs-desktop"
+version = "0.1.0"
+edition = "2021"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+base64.workspace = true
+chrono.workspace = true
+drag = "2"
+lucidfs-cloud = { path = "../crates/lucidfs-cloud" }
+lucidfs-core = { path = "../crates/lucidfs-core" }
+lucidfs-engine = { path = "../crates/lucidfs-engine" }
+lucidfs-ftp = { path = "../crates/lucidfs-ftp" }
+lucidfs-local = { path = "../crates/lucidfs-local" }
+lucidfs-sftp = { path = "../crates/lucidfs-sftp" }
+lucidfs-vault = { path = "../crates/lucidfs-vault" }
+reqwest = { version = "0.12", default-features = false, features = ["native-tls", "stream"] }
+russh.workspace = true
+russh-keys.workspace = true
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-dialog = "2"
+tokio = { version = "1", features = ["full"] }
+tokio-util.workspace = true
+uuid = { version = "1", features = ["v4", "serde"] }

@@ -1,0 +1,13 @@
+[package]
+name = "lucidfs-local"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+blake3.workspace = true
+chrono.workspace = true
+lucidfs-core = { path = "../lucidfs-core" }
+sha2.workspace = true
+tokio.workspace = true

@@ -1,0 +1,13 @@
+node_modules/
+dist/
+target/
+LucidFS.exe
+*.exe
+*.msi
+*.vault
+*.key
+*.pem
+.env
+.env.*
+.DS_Store
+Thumbs.db
