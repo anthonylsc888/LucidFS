@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { AnimatePresence, motion } from "framer-motion";
 import { Loader2, Search, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useI18n } from "../lib/i18n";
 import { FileIcon } from "./FileIcon";
 import { formatBytes } from "./FileList";
 
@@ -31,6 +32,7 @@ export function RemoteSearchModal({
   onClose,
   onNavigateTo,
 }: RemoteSearchModalProps) {
+  const { t } = useI18n();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<VfsEntry[]>([]);
   const [searching, setSearching] = useState(false);
@@ -97,7 +99,7 @@ export function RemoteSearchModal({
                 ref={inputRef}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder={`Rechercher dans ${rootPath} (ex: config, *.log)…`}
+                placeholder={t("search.placeholder")}
                 className="flex-1 bg-transparent text-xs text-white placeholder:text-zinc-500 outline-none"
               />
               <button
@@ -105,7 +107,7 @@ export function RemoteSearchModal({
                 disabled={searching || !query.trim()}
                 className="px-2.5 py-1 rounded-lg bg-white text-[#0f0f12] text-[11px] font-semibold hover:bg-zinc-200 disabled:opacity-40 transition-colors cursor-pointer"
               >
-                Chercher
+                {t("search.run")}
               </button>
               <button
                 type="button"
@@ -119,12 +121,12 @@ export function RemoteSearchModal({
             <div className="flex-1 overflow-y-auto p-2 space-y-0.5 min-h-[120px]">
               {!searched && (
                 <p className="text-center text-xs text-zinc-500 py-8">
-                  Saisis un nom de fichier, un mot-clé ou une extension (<code className="text-zinc-400">*.json</code>) puis appuie sur Entrée.
+                  {t("search.hint", { path: rootPath })}
                 </p>
               )}
               {searched && !searching && results.length === 0 && (
                 <p className="text-center text-xs text-zinc-500 py-8">
-                  Aucun résultat pour « {query} ».
+                  {t("search.empty")}
                 </p>
               )}
               {results.map((entry) => (
@@ -148,7 +150,7 @@ export function RemoteSearchModal({
                     <div className="text-[11px] text-zinc-500 truncate">{entry.path}</div>
                   </div>
                   <span className="text-[11px] text-zinc-500 tabular-nums shrink-0">
-                    {entry.kind === "directory" ? "Dossier" : formatBytes(entry.size)}
+                    {entry.kind === "directory" ? t("files.kind.directory") : formatBytes(entry.size)}
                   </span>
                 </button>
               ))}

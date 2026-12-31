@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useI18n } from "../lib/i18n";
 import { LucidLogo } from "./LucidLogo";
 
 export type AppMode = "files" | "ssh";
@@ -37,6 +38,7 @@ export function TopBar({
   updateAvailable,
   onOpenUpdate,
 }: TopBarProps) {
+  const { t } = useI18n();
   const [isMaximized, setIsMaximized] = useState(false);
 
   useEffect(() => {
@@ -89,8 +91,8 @@ export function TopBar({
       >
         {(
           [
-            { id: "files", label: "Fichiers", icon: Folder },
-            { id: "ssh", label: "SSH", icon: Terminal },
+            { id: "files", label: t("topbar.files"), icon: Folder },
+            { id: "ssh", label: t("topbar.ssh"), icon: Terminal },
           ] as const
         ).map(({ id, label, icon: Icon }) => {
           const active = !settingsActive && mode === id;
@@ -133,10 +135,10 @@ export function TopBar({
               color: "var(--text-secondary)",
             }}
             className="hidden md:flex items-center gap-2 pl-2.5 pr-1.5 py-1 rounded-md border text-[11px] hover:opacity-90 transition-opacity cursor-pointer"
-            title="Rechercher (Ctrl+K)"
+            title={t("topbar.searchTooltip")}
           >
             <Search className="w-3 h-3 opacity-80" />
-            <span>Rechercher</span>
+            <span>{t("topbar.search")}</span>
             <kbd
               style={{
                 backgroundColor: "var(--bg-surface)",
@@ -154,7 +156,7 @@ export function TopBar({
             whileTap={{ scale: 0.9 }}
             transition={{ type: "spring", stiffness: 520, damping: 28 }}
             onClick={onToggleSettings}
-            title="Réglages"
+            title={t("topbar.settings")}
             className={`p-1.5 rounded-md border transition-colors cursor-pointer ${
               settingsActive
                 ? "bg-white/[0.1] border-white/[0.12] text-white"
@@ -174,7 +176,7 @@ export function TopBar({
               className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white hover:bg-zinc-200 text-[#0f0f12] text-[11px] font-semibold transition-colors cursor-pointer shrink-0"
             >
               <Download className="w-3 h-3" />
-              <span>Mise à jour</span>
+              <span>{t("topbar.updateAvailable")}</span>
             </motion.button>
           )}
         </div>
@@ -184,21 +186,21 @@ export function TopBar({
         <div className="flex items-center h-full">
           <button
             onClick={() => isTauri() && void getCurrentWindow().minimize()}
-            title="Réduire"
+            title={t("common.minimize")}
             className="w-11 h-full flex items-center justify-center text-zinc-400 hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer"
           >
             <Minus className="w-3.5 h-3.5" />
           </button>
           <button
             onClick={() => isTauri() && void getCurrentWindow().toggleMaximize()}
-            title={isMaximized ? "Restaurer" : "Agrandir"}
+            title={isMaximized ? t("common.restore") : t("common.maximize")}
             className="w-11 h-full flex items-center justify-center text-zinc-400 hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer"
           >
             {isMaximized ? <Copy className="w-3 h-3" /> : <Square className="w-3 h-3" />}
           </button>
           <button
             onClick={() => isTauri() && void getCurrentWindow().close()}
-            title="Fermer"
+            title={t("common.close")}
             className="w-11 h-full flex items-center justify-center text-zinc-400 hover:text-white hover:bg-rose-600 transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />

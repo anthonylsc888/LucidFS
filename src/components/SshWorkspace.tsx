@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowRight, Columns2, Plus, Terminal, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { useI18n } from "../lib/i18n";
 import { type ServerProfile } from "./LoginModal";
 import { type PtyTab } from "./SshDrawer";
 import {
@@ -34,6 +35,7 @@ export function SshWorkspace({
   onOpenConnectModal,
   onNotify,
 }: SshWorkspaceProps) {
+  const { t } = useI18n();
   const sshProfiles = profiles.filter((p) => p.protocol === "ssh");
   const [sideOpen, setSideOpen] = useState(false);
   const [sideTab, setSideTab] = useState<SidePanelTab>("snippets");
@@ -149,7 +151,7 @@ export function SshWorkspace({
         type="button"
         whileTap={{ scale: 0.88 }}
         onClick={toggleSide}
-        title={sideOpen ? "Fermer le panneau" : "Ouvrir le panneau (Snippets & Audit)"}
+        title={sideOpen ? t("ssh.side.closeTooltip") : t("ssh.side.openTooltip")}
         className={`absolute top-1 right-2 z-30 w-7 h-7 flex items-center justify-center rounded-md transition-colors cursor-pointer ${
           sideOpen
             ? "bg-white/[0.09] text-white"
@@ -213,7 +215,7 @@ export function SshWorkspace({
                   />
                 </>
               )}
-              <span className="relative z-10 pb-0.5">Hôtes</span>
+              <span className="relative z-10 pb-0.5">{t("tabs.hosts")}</span>
             </div>
 
             {tabs.map((t) => {
@@ -272,7 +274,7 @@ export function SshWorkspace({
                 whileTap={{ scale: 0.92 }}
                 transition={{ type: "spring", stiffness: 520, damping: 28 }}
                 onClick={() => onSelectTab("home")}
-                title="Nouvel onglet SSH"
+                title={t("tabs.newSshTab")}
                 className="w-6 h-6 flex items-center justify-center rounded-md text-zinc-500 hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer shrink-0"
               >
                 <Plus className="w-3.5 h-3.5" />
@@ -288,7 +290,7 @@ export function SshWorkspace({
                       setSplitPtyId(other ? other.ptyId : null);
                     }
                   }}
-                  title={splitPty ? "Fermer la vue partagée" : "Vue partagée (Split view)"}
+                  title={splitPty ? t("tabs.closeSplit") : t("tabs.splitView")}
                   className={`w-6 h-6 flex items-center justify-center rounded-md transition-colors cursor-pointer shrink-0 ${
                     splitPty
                       ? "bg-white/[0.12] text-white"
@@ -303,10 +305,10 @@ export function SshWorkspace({
         </div>
 
         <div className="flex-1 min-w-0 min-h-0 relative">
-          {tabs.map((t) => {
-            const unavailable = noShellIds.has(t.ptyId);
-            const isPrimary = activePtyId === t.ptyId;
-            const isSplit = splitPty?.ptyId === t.ptyId;
+          {tabs.map((tab) => {
+            const unavailable = noShellIds.has(tab.ptyId);
+            const isPrimary = activePtyId === tab.ptyId;
+            const isSplit = splitPty?.ptyId === tab.ptyId;
             const visible = isPrimary || isSplit;
             const layoutCls = splitPty
               ? isPrimary
@@ -315,38 +317,38 @@ export function SshWorkspace({
               : "inset-0";
             return (
               <div
-                key={t.ptyId}
+                key={tab.ptyId}
                 className={`absolute top-0 bottom-0 ${layoutCls} ${visible ? "block" : "hidden"}`}
               >
                 {unavailable ? (
                   <div className="w-full h-full flex flex-col items-center justify-center px-6 text-center bg-[#0f0f12] select-none">
                     <Terminal className="w-7 h-7 text-zinc-500 mb-3 stroke-[1.6]" />
                     <p className="text-[15px] font-semibold text-white">
-                      Terminal SSH indisponible
+                      {t("empty.ssh.noShellTitle")}
                     </p>
                     <p className="text-xs text-zinc-500 mt-1 max-w-sm">
-                      Ce serveur ne fournit pas de shell SSH interactif (SFTP uniquement).
+                      {t("empty.ssh.noShellSubtitle")}
                     </p>
                   </div>
                 ) : (
                   <SshTerminal
-                    ptyId={t.ptyId}
+                    ptyId={tab.ptyId}
                     active={visible}
-                    host={t.host}
-                    port={t.port}
-                    username={t.username}
+                    host={tab.host}
+                    port={tab.port}
+                    username={tab.username}
                     onNoShell={() => {
                       setNoShellIds((prev) => {
                         const next = new Set(prev);
-                        next.add(t.ptyId);
+                        next.add(tab.ptyId);
                         return next;
                       });
                     }}
                     onCommand={(cmd) => {
-                      const actor = t.username
-                        ? `${t.username}@${t.host ?? ""}`
-                        : t.label;
-                      recordAudit("command", actor, t.host ?? "", cmd);
+                      const actor = tab.username
+                        ? `${tab.username}@${tab.host ?? ""}`
+                        : tab.label;
+                      recordAudit("command", actor, tab.host ?? "", cmd);
                     }}
                   />
                 )}
@@ -372,10 +374,10 @@ export function SshWorkspace({
                   <Terminal className="w-7 h-7 text-zinc-400 stroke-[1.6]" />
                 </motion.div>
                 <h2 className="text-base font-semibold text-white tracking-tight">
-                  Aucune session SSH active
+                  {t("empty.ssh.title")}
                 </h2>
                 <p className="text-xs text-zinc-500 mt-1">
-                  Connecte un serveur SSH pour ouvrir un terminal distant.
+                  {t("empty.ssh.subtitle")}
                 </p>
 
                 <motion.button
@@ -387,13 +389,13 @@ export function SshWorkspace({
                   className="mt-5 flex items-center gap-1.5 px-4 py-2 rounded-lg bg-white text-[#0f0f12] text-xs font-semibold hover:bg-zinc-200 transition-colors cursor-pointer shadow-sm"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  Nouvelle connexion
+                  {t("empty.ssh.cta")}
                 </motion.button>
 
                 {sshProfiles.length > 0 && (
                   <div className="mt-9 w-full max-w-md space-y-1 text-left">
                     <div className="px-3 pb-1 text-[11px] font-medium text-zinc-500">
-                      Hôtes enregistrés
+                      {t("empty.ssh.savedHosts")}
                     </div>
                     <div className="space-y-0.5">
                       {sshProfiles.map((p, idx) => (

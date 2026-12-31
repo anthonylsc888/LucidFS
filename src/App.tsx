@@ -57,6 +57,7 @@ import { TopBar, type AppMode } from "./components/TopBar";
 import { TransferQueue, type LiveTransfer } from "./components/TransferQueue";
 import { UpdateModal, type UpdateCheckResult } from "./components/UpdateModal";
 import { applyTheme, THEMES } from "./lib/themes";
+import { useI18n } from "./lib/i18n";
 
 interface VfsEntry {
   name: string;
@@ -117,6 +118,7 @@ function parseHostKeyError(raw: string): HostKeyAlert | null {
 }
 
 export default function App() {
+  const { t } = useI18n();
   const [showSettings, setShowSettings] = useState(false);
   const [isBooting, setIsBooting] = useState(true);
 
@@ -453,7 +455,7 @@ export default function App() {
       "external-edit-uploaded",
       (ev) => {
         const { session_id, name } = ev.payload;
-        notify(`Auto-upload effectué : ${name}`);
+        notify(t("toast.autoUploaded", { name }));
         invalidateSessionCache(session_id);
         if (session_id === activeSessionId) {
           void loadRemoteDir(activeSessionId, remotePath, true, false, true);
@@ -621,7 +623,7 @@ export default function App() {
         setShowSettings(false);
         setConnectPhase("idle");
         setConnectTarget(null);
-        notify(`SSH connecté à ${profile.username}@${profile.host}:${profile.port}`);
+        notify(t("toast.sshConnected", { target: `${profile.username}@${profile.host}:${profile.port}` }));
         return;
       }
       const startPath = profile.initial_path || "/";
@@ -646,7 +648,7 @@ export default function App() {
       setShowSettings(false);
       setConnectPhase("idle");
       setConnectTarget(null);
-      notify(`Connecté à ${profile.username}@${profile.host}:${profile.port}`);
+      notify(t("toast.connected", { target: `${profile.username}@${profile.host}:${profile.port}` }));
       await loadRemoteDir(sessionId, startPath);
     } catch (err) {
       const msg = String(err);
@@ -669,7 +671,7 @@ export default function App() {
     try {
       const updated = await invoke<ServerProfile[]>("profile_save", { profile });
       setSavedProfiles(updated);
-      notify(`Profil enregistré : ${profile.username}@${profile.host}`);
+      notify(t("toast.profileSaved", { target: `${profile.username}@${profile.host}` }));
     } catch (err) {
       notify(`Erreur sauvegarde : ${String(err)}`);
     }
@@ -679,7 +681,7 @@ export default function App() {
     try {
       await invoke("profile_delete", { id });
       setSavedProfiles((prev) => prev.filter((p) => p.id !== id));
-      notify("Profil supprimé");
+      notify(t("toast.profileDeleted"));
     } catch (err) {
       notify(`Erreur suppression : ${String(err)}`);
     }
@@ -764,7 +766,7 @@ export default function App() {
         to: targetPath,
       });
       invalidateSessionCache(activeSessionId);
-      notify(`Renommé en : ${newName}`);
+      notify(t("toast.renamed", { name: newName }));
       await loadRemoteDir(activeSessionId, remotePath, true, false, true);
     } catch (err) {
       notify(`Erreur renommage : ${String(err)}`);
@@ -781,7 +783,7 @@ export default function App() {
         to: newPath,
       });
       invalidateSessionCache(activeSessionId);
-      notify(`Déplacé vers : ${newPath}`);
+      notify(t("toast.moved", { name: newPath }));
       await loadRemoteDir(activeSessionId, remotePath, true, false, true);
     } catch (err) {
       notify(`Erreur déplacement : ${String(err)}`);
@@ -813,10 +815,10 @@ export default function App() {
         });
       }
       invalidateSessionCache(activeSessionId);
-      notify("Propriétés enregistrées");
+      notify(t("toast.propsSaved"));
       await loadRemoteDir(activeSessionId, remotePath, true, false, true);
     } catch (err) {
-      notify(`Erreur propriétés : ${String(err)}`);
+      notify(`${t("common.error")}: ${String(err)}`);
     }
   };
 
@@ -831,13 +833,13 @@ export default function App() {
           sessionId: activeSessionId,
           path: makePath(value),
         });
-        notify(`Dossier créé : ${value}`);
+        notify(t("toast.createdFolder", { name: value }));
       } else if (createKind === "file") {
         await invoke("fs_create_file", {
           sessionId: activeSessionId,
           path: makePath(value),
         });
-        notify(`Fichier créé : ${value}`);
+        notify(t("toast.createdFile", { name: value }));
       } else {
         const parts = value.split("->").map((s) => s.trim());
         const linkName = parts[0];
@@ -851,7 +853,7 @@ export default function App() {
           linkPath: makePath(linkName),
           targetPath: target,
         });
-        notify(`Lien créé : ${linkName}`);
+        notify(t("toast.createdLink", { name: linkName }));
       }
       invalidateSessionCache(activeSessionId);
       await loadRemoteDir(activeSessionId, remotePath, true, false, true);
@@ -868,7 +870,7 @@ export default function App() {
         items: [
           {
             id: "empty-refresh",
-            label: "Actualiser",
+            label: t("common.refresh"),
             icon: <RefreshCw className="w-3.5 h-3.5 text-zinc-400" />,
             onSelect: () => {
               if (activeSessionId) void loadRemoteDir(activeSessionId, remotePath, true, false);
@@ -877,24 +879,24 @@ export default function App() {
           { type: "separator" },
           {
             id: "new-menu",
-            label: "Nouveau",
+            label: t("menu.new"),
             icon: <Plus className="w-3.5 h-3.5 text-zinc-400" />,
             children: [
               {
                 id: "new-file",
-                label: "Fichier",
+                label: t("menu.newFile"),
                 icon: <FilePlus2 className="w-3.5 h-3.5 text-zinc-400" />,
                 onSelect: () => setCreateKind("file"),
               },
               {
                 id: "new-dir",
-                label: "Dossier",
+                label: t("menu.newFolder"),
                 icon: <FolderPlus className="w-3.5 h-3.5 text-zinc-400" />,
                 onSelect: () => setCreateKind("dir"),
               },
               {
                 id: "new-link",
-                label: "Lien",
+                label: t("menu.newLink"),
                 icon: <Link2 className="w-3.5 h-3.5 text-zinc-400" />,
                 onSelect: () => setCreateKind("link"),
               },
@@ -924,7 +926,7 @@ export default function App() {
               isDir,
             });
             invalidateSessionCache(activeSessionId);
-            notify(`Dupliqué : ${copyName}`);
+            notify(t("toast.duplicated", { name: copyName }));
             await loadRemoteDir(activeSessionId, remotePath, true, false, true);
           } catch (err) {
             notify(`Erreur duplication : ${String(err)}`);
@@ -942,7 +944,7 @@ export default function App() {
               : `${dlDir}\\${entry.name}`;
             const chosenPath = await save({
               defaultPath: suggested,
-              title: isDir ? "Enregistrer l'archive sous…" : "Enregistrer sous…",
+              title: isDir ? t("menu.saveArchiveTitle") : t("menu.saveAsTitle"),
             });
             if (!chosenPath) return;
 
@@ -954,7 +956,7 @@ export default function App() {
                 localArchivePath: chosenPath,
                 useZstd: true,
               });
-              notify(`Archive enregistrée : ${entry.name}.tar.zst`);
+              notify(t("toast.archiveSaved", { name: entry.name }));
             } else {
               setQueueOpen(true);
               await invoke("enqueue_transfer", {
@@ -1017,7 +1019,7 @@ export default function App() {
               remotePath: entry.path,
             }).catch(() => {});
           } catch (err) {
-            notify(`Erreur Ouvrir avec : ${String(err)}`);
+            notify(`${t("common.error")}: ${String(err)}`);
           }
         })();
       };
@@ -1026,7 +1028,7 @@ export default function App() {
         isDir
           ? {
               id: "open",
-              label: "Ouvrir",
+              label: t("common.open"),
               variant: "primary" as const,
               icon: <FolderOpen className="w-3.5 h-3.5" />,
               onSelect: () => {
@@ -1035,7 +1037,7 @@ export default function App() {
             }
           : {
               id: "edit",
-              label: "Éditer",
+              label: t("common.edit"),
               variant: "primary" as const,
               icon: <Edit3 className="w-3.5 h-3.5" />,
               onSelect: runEditInternal,
@@ -1044,12 +1046,12 @@ export default function App() {
           ? [
               {
                 id: "open-with",
-                label: "Ouvrir avec",
+                label: t("menu.openWith"),
                 icon: <ExternalLink className="w-3.5 h-3.5 text-zinc-400" />,
                 children: [
                   {
                     id: "open-lucid",
-                    label: "Éditeur Lucid",
+                    label: t("menu.lucidEditor"),
                     icon: <Edit3 className="w-3.5 h-3.5 text-zinc-400" />,
                     onSelect: runEditInternal,
                   },
@@ -1057,7 +1059,7 @@ export default function App() {
                     ? [
                         {
                           id: "open-default-app",
-                          label: `Avec ${defaultAppName}`,
+                          label: t("menu.withApp", { app: defaultAppName }),
                           icon: (
                             <FileIcon
                               name={entry.name}
@@ -1073,7 +1075,7 @@ export default function App() {
                   { type: "separator" as const },
                   {
                     id: "open-with-dialog",
-                    label: "Ouvrir avec…",
+                    label: t("menu.openWithDialog"),
                     icon: <ExternalLink className="w-3.5 h-3.5 text-zinc-400" />,
                     onSelect: runOpenWithDialog,
                   },
@@ -1085,7 +1087,7 @@ export default function App() {
           ? [
               {
                 id: "download-folder",
-                label: "Télécharger (dossier)",
+                label: t("menu.downloadFolder"),
                 icon: <Download className="w-3.5 h-3.5 text-zinc-400" />,
                 onSelect: () => {
                   if (!activeSessionId) return;
@@ -1105,7 +1107,7 @@ export default function App() {
               },
               {
                 id: "download-tar",
-                label: "Télécharger (.tar.zst)",
+                label: t("menu.downloadTar"),
                 icon: <Download className="w-3.5 h-3.5 text-zinc-400" />,
                 onSelect: runDownload,
               },
@@ -1113,7 +1115,7 @@ export default function App() {
           : [
               {
                 id: "download",
-                label: "Télécharger",
+                label: t("common.download"),
                 icon: <Download className="w-3.5 h-3.5 text-zinc-400" />,
                 onSelect: runDownload,
               },
@@ -1121,36 +1123,36 @@ export default function App() {
         { type: "separator" as const },
         {
           id: "duplicate",
-          label: "Dupliquer",
+          label: t("menu.duplicate"),
           icon: <CopyPlus className="w-3.5 h-3.5 text-zinc-400" />,
           onSelect: runDuplicate,
         },
         {
           id: "rename",
-          label: "Renommer",
+          label: t("common.rename"),
           shortcut: "F2",
           icon: <Pencil className="w-3.5 h-3.5 text-zinc-400" />,
           onSelect: () => setRenameTarget(entry),
         },
         {
           id: "copy-path",
-          label: "Copier le chemin",
+          label: t("menu.copyPath"),
           icon: <Copy className="w-3.5 h-3.5 text-zinc-400" />,
           onSelect: () => {
             void navigator.clipboard?.writeText(entry.path);
-            notify("Chemin copié");
+            notify(t("toast.pathCopied"));
           },
         },
         {
           id: "move",
-          label: "Déplacer…",
+          label: t("menu.moveEllipsis"),
           icon: <FolderInput className="w-3.5 h-3.5 text-zinc-400" />,
           onSelect: () => setMoveTarget(entry),
         },
         { type: "separator" as const },
         {
           id: "refresh",
-          label: "Actualiser",
+          label: t("common.refresh"),
           icon: <RefreshCw className="w-3.5 h-3.5 text-zinc-400" />,
           onSelect: () => {
             if (activeSessionId) void loadRemoteDir(activeSessionId, remotePath, true, false);
@@ -1160,7 +1162,7 @@ export default function App() {
           ? [
               {
                 id: "calc-size",
-                label: "Calculer la taille",
+                label: t("menu.calcSize"),
                 icon: <Info className="w-3.5 h-3.5 text-zinc-400" />,
                 onSelect: () => {
                   if (!activeSessionId) return;
@@ -1210,7 +1212,7 @@ export default function App() {
           : []),
         {
           id: "properties",
-          label: "Propriétés",
+          label: t("menu.properties"),
           icon: <Info className="w-3.5 h-3.5 text-zinc-400" />,
           onSelect: () => setPropertiesTarget(entry),
         },
@@ -1219,8 +1221,8 @@ export default function App() {
           id: "delete",
           label:
             remoteSelected.size > 1
-              ? `Supprimer (${remoteSelected.size} éléments)`
-              : "Supprimer",
+              ? t("menu.deleteMany", { count: remoteSelected.size })
+              : t("common.delete"),
           variant: "danger" as const,
           icon: <Trash2 className="w-3.5 h-3.5" />,
           onSelect: () => {
@@ -1243,8 +1245,8 @@ export default function App() {
                 setRemoteSelected(new Set());
                 notify(
                   targets.length > 1
-                    ? `${targets.length} éléments supprimés`
-                    : `Supprimé : ${entry.name}`
+                    ? t("toast.deletedMany", { count: targets.length })
+                    : t("toast.deleted", { name: entry.name })
                 );
                 await loadRemoteDir(activeSessionId, remotePath, true, false, true);
               } catch (err) {
@@ -1521,8 +1523,8 @@ export default function App() {
     const actions: PaletteAction[] = [
       {
         id: "connect",
-        label: "Nouvelle connexion",
-        subtitle: "Ouvrir une session SFTP, SSH, FTP, S3/R2 ou WebDAV",
+        label: t("palette.newConnection"),
+        subtitle: t("palette.newConnectionSub"),
         icon: <Plus className="w-4 h-4" />,
         onRun: () => setShowConnectModal(true),
       },
@@ -1530,15 +1532,15 @@ export default function App() {
         ? [
             {
               id: "sync-folders",
-              label: "Synchroniser un dossier…",
-              subtitle: `Comparer local ↔ ${remotePath}`,
+              label: t("palette.sync"),
+              subtitle: t("palette.syncSub", { path: remotePath }),
               icon: <RefreshCw className="w-4 h-4" />,
               onRun: () => setSyncOpen(true),
             },
             {
               id: "remote-search",
-              label: "Recherche récursive sur le serveur",
-              subtitle: `Dans ${remotePath}`,
+              label: t("palette.recursiveSearch"),
+              subtitle: t("palette.recursiveSearchSub", { path: remotePath }),
               icon: <Search className="w-4 h-4" />,
               onRun: () => setRemoteSearchOpen(true),
             },
@@ -1546,8 +1548,8 @@ export default function App() {
         : []),
       {
         id: "mode-files",
-        label: "Aller à l'espace Fichiers",
-        subtitle: "Explorateur SFTP / FTP / S3 / WebDAV",
+        label: t("palette.goFiles"),
+        subtitle: t("palette.goFilesSub"),
         icon: <FolderOpen className="w-4 h-4" />,
         onRun: () => {
           setShowSettings(false);
@@ -1556,8 +1558,8 @@ export default function App() {
       },
       {
         id: "mode-ssh",
-        label: "Aller à l'espace SSH",
-        subtitle: "Terminaux, snippets, tunnels et clés",
+        label: t("palette.goSsh"),
+        subtitle: t("palette.goSshSub"),
         icon: <Terminal className="w-4 h-4" />,
         onRun: () => {
           setShowSettings(false);
@@ -1566,15 +1568,15 @@ export default function App() {
       },
       {
         id: "settings",
-        label: "Réglages",
-        subtitle: "Apparence, transferts, terminal et sécurité",
+        label: t("palette.settings"),
+        subtitle: t("palette.settingsSub"),
         icon: <Server className="w-4 h-4" />,
         onRun: () => setShowSettings(true),
       },
       {
         id: "lock",
-        label: "Verrouiller LucidFS",
-        subtitle: "Afficher l'écran de verrouillage",
+        label: t("palette.lock"),
+        subtitle: t("palette.lockSub"),
         icon: <Lock className="w-4 h-4" />,
         onRun: () => setLocked(true),
       },
@@ -1583,7 +1585,7 @@ export default function App() {
     for (const p of savedProfiles) {
       actions.push({
         id: `profile-${p.id}`,
-        label: `Connecter : ${p.label || p.host}`,
+        label: t("palette.connectPrefix", { name: p.label || p.host }),
         subtitle: `${(p.protocol ?? "sftp").toUpperCase()} · ${p.username}@${p.host}:${p.port}`,
         icon:
           p.protocol === "ssh" ? (
@@ -1595,18 +1597,18 @@ export default function App() {
       });
     }
 
-    for (const t of THEMES) {
+    for (const theme of THEMES) {
       actions.push({
-        id: `theme-${t.id}`,
-        label: `Thème : ${t.name}`,
-        subtitle: t.subtitle,
+        id: `theme-${theme.id}`,
+        label: t("palette.themePrefix", { name: t(`theme.${theme.id}.name` as Parameters<typeof t>[0]) }),
+        subtitle: t(`theme.${theme.id}.subtitle` as Parameters<typeof t>[0]),
         icon: <Palette className="w-4 h-4" />,
-        onRun: () => applyTheme(t.id),
+        onRun: () => applyTheme(theme.id),
       });
     }
 
     return actions;
-  }, [activeSessionId, remotePath, savedProfiles]);
+  }, [activeSessionId, remotePath, savedProfiles, t]);
 
   return (
     <LayoutGroup>
@@ -1725,16 +1727,16 @@ export default function App() {
       >
 
       <div className="h-9 shrink-0 flex items-stretch gap-0 px-2 bg-[#0f0f12] overflow-x-auto no-scrollbar select-none">
-        {tabs.map((t) => {
-          const active = !showSettings && t.tabId === activeTabId;
+        {tabs.map((tab) => {
+          const active = !showSettings && tab.tabId === activeTabId;
           return (
             <div
-              key={t.tabId}
+              key={tab.tabId}
               onClick={() => {
                 setShowSettings(false);
-                setActiveTabId(t.tabId);
-                if (t.kind === "session" && t.sessionId) {
-                  void loadRemoteDir(t.sessionId, t.path || "/");
+                setActiveTabId(tab.tabId);
+                if (tab.kind === "session" && tab.sessionId) {
+                  void loadRemoteDir(tab.sessionId, tab.path || "/");
                 }
               }}
               className={`group relative flex items-center gap-2 px-3.5 text-[11.5px] font-medium transition-colors cursor-pointer shrink-0 ${
@@ -1758,13 +1760,15 @@ export default function App() {
                 </>
               )}
               <span className="relative z-10 flex items-center gap-2 pb-0.5">
-                <span className="truncate max-w-[180px]">{t.label}</span>
-                {tabs.length > 1 || t.kind === "session" ? (
+                <span className="truncate max-w-[180px]">
+                  {tab.kind === "home" ? t("tabs.home") : tab.label}
+                </span>
+                {tabs.length > 1 || tab.kind === "session" ? (
                   <button
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
-                      void handleCloseTab(t);
+                      void handleCloseTab(tab);
                     }}
                     className={`p-0.5 -mr-1 rounded text-zinc-500 hover:text-white hover:bg-white/[0.08] transition-all cursor-pointer ${
                       active ? "opacity-75 hover:opacity-100" : "opacity-0 group-hover:opacity-80 hover:!opacity-100"
@@ -1784,7 +1788,7 @@ export default function App() {
             whileTap={{ scale: 0.92 }}
             transition={{ type: "spring", stiffness: 520, damping: 28 }}
             onClick={openNewTab}
-            title="Nouvel onglet"
+            title={t("tabs.newTab")}
             className="w-6 h-6 flex items-center justify-center rounded-md text-zinc-500 hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer shrink-0"
           >
             <Plus className="w-3.5 h-3.5" />
@@ -1824,10 +1828,10 @@ export default function App() {
                   <Server className="w-7 h-7 text-zinc-400" />
                 </motion.div>
                 <h1 className="text-base font-semibold text-white">
-                  Aucune session SFTP active
+                  {t("empty.sftp.title")}
                 </h1>
                 <p className="text-xs text-zinc-500 mt-1 max-w-sm">
-                  Connecte un serveur SSH/SFTP pour parcourir tes fichiers distants.
+                  {t("empty.sftp.subtitle")}
                 </p>
                 <motion.button
                   layoutId="workspace-empty-cta"
@@ -1837,13 +1841,13 @@ export default function App() {
                   className="mt-5 flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-white hover:bg-zinc-200 text-[#0f0f12] transition-colors cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  Nouvelle connexion
+                  {t("empty.sftp.cta")}
                 </motion.button>
 
                 {profilesLoading ? (
                   <div className="mt-9 w-full max-w-md space-y-1 text-left">
                     <div className="px-3 pb-1 text-[11px] font-medium text-zinc-500">
-                      Profils enregistrés
+                      {t("empty.sftp.savedProfiles")}
                     </div>
                     {Array.from({ length: 2 }).map((_, i) => (
                       <div key={i} className="h-12 px-3 rounded-xl flex items-center gap-3">
@@ -1858,7 +1862,7 @@ export default function App() {
                 ) : savedProfiles.filter((p) => (p.protocol ?? "sftp") !== "ssh").length > 0 && (
                   <div className="mt-9 w-full max-w-md space-y-1 text-left">
                     <div className="px-3 pb-1 text-[11px] font-medium text-zinc-500">
-                      Profils enregistrés
+                      {t("empty.sftp.savedProfiles")}
                     </div>
                     <div className="space-y-0.5">
                       {savedProfiles
@@ -1896,14 +1900,14 @@ export default function App() {
                               items: [
                                 {
                                   id: "connect",
-                                  label: "Connecter",
+                                  label: t("common.connect"),
                                   variant: "primary",
                                   icon: <LogIn className="w-3.5 h-3.5" />,
                                   onSelect: () => startConnect(p),
                                 },
                                 {
                                   id: "edit-profile",
-                                  label: "Modifier",
+                                  label: t("menu.editProfile"),
                                   icon: <Pencil className="w-3.5 h-3.5 text-zinc-400" />,
                                   onSelect: () => {
                                     setEditProfileId(p.id);
@@ -1913,7 +1917,7 @@ export default function App() {
                                 { type: "separator" },
                                 {
                                   id: "delete-profile",
-                                  label: "Supprimer le profil",
+                                  label: t("menu.deleteProfile"),
                                   variant: "danger",
                                   icon: <Trash2 className="w-3.5 h-3.5" />,
                                   onSelect: () => void handleDeleteProfile(p.id),
@@ -1952,7 +1956,7 @@ export default function App() {
                     transition={{ type: "spring", stiffness: 560, damping: 28 }}
                     onClick={handleGoBack}
                     disabled={!canGoBack}
-                    title="Précédent (Alt+←)"
+                    title={t("files.tooltip.back")}
                     className="p-1.5 rounded-md text-zinc-400 hover:text-white hover:bg-white/[0.06] disabled:opacity-25 disabled:hover:bg-transparent disabled:hover:text-zinc-400 transition-colors cursor-pointer disabled:cursor-default"
                   >
                     <ArrowLeft className="w-3.5 h-3.5" />
@@ -1963,7 +1967,7 @@ export default function App() {
                     transition={{ type: "spring", stiffness: 560, damping: 28 }}
                     onClick={handleGoForward}
                     disabled={!canGoForward}
-                    title="Suivant (Alt+→)"
+                    title={t("files.tooltip.forward")}
                     className="p-1.5 rounded-md text-zinc-400 hover:text-white hover:bg-white/[0.06] disabled:opacity-25 disabled:hover:bg-transparent disabled:hover:text-zinc-400 transition-colors cursor-pointer disabled:cursor-default"
                   >
                     <ArrowRight className="w-3.5 h-3.5" />
@@ -1973,7 +1977,7 @@ export default function App() {
                     whileTap={{ scale: 0.9, y: 0.5 }}
                     transition={{ type: "spring", stiffness: 560, damping: 28 }}
                     onClick={handleUp}
-                    title="Dossier parent (..)"
+                    title={t("files.tooltip.parent")}
                     className="p-1.5 rounded-md text-zinc-400 hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer"
                   >
                     <ArrowUp className="w-3.5 h-3.5" />
@@ -1984,7 +1988,7 @@ export default function App() {
                       setRefreshSpin((n) => n + 1);
                       void loadRemoteDir(activeSessionId, remotePath, true);
                     }}
-                    title="Actualiser"
+                    title={t("files.tooltip.refresh")}
                     className="p-1.5 rounded-md text-zinc-400 hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer"
                   >
                     <motion.span
@@ -2016,7 +2020,7 @@ export default function App() {
                       <input
                         value={filter}
                         onChange={(e) => setFilter(e.target.value)}
-                        placeholder="Filtrer…"
+                        placeholder={t("common.filter")}
                         className="w-36 bg-transparent hover:bg-white/[0.035] focus:bg-white/[0.055] rounded-md pl-7 pr-2.5 py-1 text-xs text-zinc-100 outline-none placeholder:text-zinc-600 transition-colors"
                       />
                     </div>
@@ -2040,8 +2044,8 @@ export default function App() {
                       }}
                       title={
                         bookmarks.some((b) => b.path === remotePath)
-                          ? "Retirer des favoris"
-                          : "Épingler ce dossier"
+                          ? t("files.tooltip.unpin")
+                          : t("files.tooltip.pin")
                       }
                       className={`p-1.5 rounded-md transition-colors cursor-pointer ${
                         bookmarks.some((b) => b.path === remotePath)
@@ -2054,7 +2058,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => setSyncOpen(true)}
-                      title="Synchroniser un dossier local ↔ distant"
+                      title={t("files.tooltip.sync")}
                       className="p-1.5 rounded-md text-zinc-400 hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer"
                     >
                       <RefreshCw className="w-3.5 h-3.5" />
@@ -2062,7 +2066,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => setRemoteSearchOpen(true)}
-                      title="Recherche récursive sur le serveur"
+                      title={t("files.tooltip.recursiveSearch")}
                       className="p-1.5 rounded-md text-zinc-400 hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer"
                     >
                       <FolderOpen className="w-3.5 h-3.5" />
@@ -2070,7 +2074,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={toggleDrawer}
-                      title="Terminal SSH intégré (Ctrl+J)"
+                      title={t("files.tooltip.sshDrawer")}
                       className={`p-1.5 rounded-md transition-colors cursor-pointer ${
                         drawerOpen
                           ? "bg-white/[0.1] text-white"
@@ -2131,7 +2135,7 @@ export default function App() {
                         />
                         <button
                           onClick={() => void loadLocalDir(localPath)}
-                          title="Actualiser local"
+                          title={t("files.tooltip.refreshLocal")}
                           className="p-1 rounded hover:bg-white/[0.06] text-zinc-400 hover:text-white cursor-pointer"
                         >
                           <RefreshCw className={`w-3 h-3 ${localLoading ? "animate-spin" : ""}`} />
@@ -2237,7 +2241,7 @@ export default function App() {
                             items: [
                               {
                                 id: "upload-to-remote",
-                                label: "Envoyer vers le serveur",
+                                label: t("menu.uploadToRemote"),
                                 variant: "primary",
                                 icon: <Upload className="w-3.5 h-3.5" />,
                                 onSelect: () => {
@@ -2369,7 +2373,7 @@ export default function App() {
                         >
                           <Upload className="w-6 h-6 text-white" />
                           <span className="text-sm font-medium text-white">
-                            Déposer pour envoyer vers {remotePath}
+                            {t("files.dropUpload", { path: remotePath })}
                           </span>
                         </motion.div>
                       )}
@@ -2440,14 +2444,18 @@ export default function App() {
 
                 <footer className="h-7 shrink-0 flex items-center justify-between px-4 border-t border-white/[0.06] bg-[#111115] text-[11px] text-zinc-500">
                   <span>
-                    {dirCount.toLocaleString("fr-FR")} dossiers • {fileCount.toLocaleString("fr-FR")} fichiers ({remoteTotal.toLocaleString("fr-FR")})
+                    {t("files.footer.counts", {
+                      dirs: dirCount.toLocaleString("fr-FR"),
+                      files: fileCount.toLocaleString("fr-FR"),
+                      total: remoteTotal.toLocaleString("fr-FR"),
+                    })}
                   </span>
                   <span className="text-zinc-300">
                     {remoteSelected.size > 0
-                      ? `${remoteSelected.size} sélectionné${remoteSelected.size > 1 ? "s" : ""}`
+                      ? t("files.footer.selected", { count: remoteSelected.size })
                       : remoteLoading
-                        ? "Chargement…"
-                        : "Prêt"}
+                        ? t("common.loading")
+                        : t("common.ready")}
                   </span>
                 </footer>
               </>
@@ -2552,8 +2560,8 @@ export default function App() {
               <div className="h-11 px-4 flex items-center justify-between bg-[#111115]">
                 <span className="text-[13px] font-semibold text-white">
                   {hostKeyAlert.type === "mismatch"
-                    ? "Clé hôte modifiée"
-                    : "Nouvelle clé hôte SSH"}
+                    ? t("hostKey.mismatchTitle")
+                    : t("hostKey.unknownTitle")}
                 </span>
                 <button
                   type="button"
@@ -2573,31 +2581,31 @@ export default function App() {
                   )}
                   <p className="text-xs text-zinc-300 leading-relaxed">
                     {hostKeyAlert.type === "mismatch"
-                      ? "L'empreinte de ce serveur a changé depuis ta dernière connexion. Par sécurité, la connexion est bloquée."
-                      : "C'est la première fois que tu te connectes à ce serveur. Vérifie son empreinte avant de l'enregistrer."}
+                      ? t("hostKey.mismatchDesc")
+                      : t("hostKey.unknownDesc")}
                   </p>
                 </div>
 
                 <div className="rounded-xl bg-white/[0.03] px-4 py-3 space-y-2.5 text-xs">
                   <div className="flex items-center justify-between gap-4">
-                    <span className="text-zinc-500 shrink-0">Hôte</span>
+                    <span className="text-zinc-500 shrink-0">{t("hostKey.host")}</span>
                     <span className="text-zinc-100 font-medium truncate">
                       {hostKeyAlert.hostKeyId}
                     </span>
                   </div>
                   <div className="flex items-center justify-between gap-4">
-                    <span className="text-zinc-500 shrink-0">Algorithme</span>
+                    <span className="text-zinc-500 shrink-0">{t("hostKey.algorithm")}</span>
                     <span className="text-zinc-300 truncate">{hostKeyAlert.algorithm}</span>
                   </div>
                   <div className="space-y-1">
-                    <span className="text-zinc-500 block">Empreinte présentée</span>
+                    <span className="text-zinc-500 block">{t("hostKey.presented")}</span>
                     <span className="text-white text-[11.5px] break-all block select-text">
                       {hostKeyAlert.fingerprint}
                     </span>
                   </div>
                   {hostKeyAlert.expected && (
                     <div className="space-y-1">
-                      <span className="text-rose-400 block">Empreinte attendue</span>
+                      <span className="text-rose-400 block">{t("hostKey.expected")}</span>
                       <span className="text-rose-300 text-[11.5px] break-all block select-text">
                         {hostKeyAlert.expected}
                       </span>
@@ -2611,7 +2619,9 @@ export default function App() {
                   onClick={() => setHostKeyAlert(null)}
                   className="px-4 py-2 rounded-lg text-xs font-medium text-zinc-300 hover:bg-white/[0.06] transition-colors cursor-pointer"
                 >
-                  {hostKeyAlert.type === "mismatch" ? "Fermer (Refuser)" : "Refuser"}
+                  {hostKeyAlert.type === "mismatch"
+                    ? t("hostKey.closeReject")
+                    : t("hostKey.reject")}
                 </button>
                 {hostKeyAlert.type === "unknown" &&
                   hostKeyAlert.rawKeyB64 &&
@@ -2637,7 +2647,7 @@ export default function App() {
                       }}
                       className="px-4 py-2 rounded-lg text-xs font-semibold bg-white hover:bg-zinc-200 text-[#0f0f12] transition-colors cursor-pointer"
                     >
-                      Faire confiance &amp; Connecter
+                      {t("hostKey.trustConnect")}
                     </button>
                   )}
               </div>
@@ -2650,20 +2660,20 @@ export default function App() {
 
       <PromptModal
         open={renameTarget !== null}
-        title="Renommer"
-        label="Nouveau nom"
+        title={t("modal.rename.title")}
+        label={t("modal.rename.label")}
         initialValue={renameTarget?.name ?? ""}
-        confirmLabel="Renommer"
+        confirmLabel={t("common.rename")}
         onClose={() => setRenameTarget(null)}
         onConfirm={handleRenameConfirm}
       />
 
       <PromptModal
         open={moveTarget !== null}
-        title="Déplacer"
-        label="Nouveau chemin complet"
+        title={t("modal.move.title")}
+        label={t("modal.move.label")}
         initialValue={moveTarget?.path ?? ""}
-        confirmLabel="Déplacer"
+        confirmLabel={t("common.move")}
         onClose={() => setMoveTarget(null)}
         onConfirm={handleMoveConfirm}
       />
@@ -2699,23 +2709,23 @@ export default function App() {
         open={createKind !== null}
         title={
           createKind === "dir"
-            ? "Nouveau dossier"
+            ? t("modal.create.dirTitle")
             : createKind === "file"
-              ? "Nouveau fichier"
-              : "Nouveau lien symbolique"
+              ? t("modal.create.fileTitle")
+              : t("modal.create.linkTitle")
         }
         label={
           createKind === "dir"
-            ? "Nom du dossier"
+            ? t("modal.create.dirLabel")
             : createKind === "file"
-              ? "Nom du fichier"
-              : "Lien (ex: mon_lien -> /chemin/cible)"
+              ? t("modal.create.fileLabel")
+              : t("modal.create.linkLabel")
         }
         initialValue=""
         placeholder={
-          createKind === "link" ? "mon_lien -> /var/www" : undefined
+          createKind === "link" ? t("modal.create.linkPlaceholder") : undefined
         }
-        confirmLabel="Créer"
+        confirmLabel={t("common.create")}
         onClose={() => setCreateKind(null)}
         onConfirm={handleCreateConfirm}
       />

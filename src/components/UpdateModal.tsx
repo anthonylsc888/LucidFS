@@ -3,6 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowRight, Download, Loader2, X } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useI18n } from "../lib/i18n";
 import { formatBytes } from "./FileList";
 import { LucidLogo } from "./LucidLogo";
 
@@ -31,6 +32,7 @@ interface UpdateModalProps {
 }
 
 export function UpdateModal({ open, info, onClose, onNotify }: UpdateModalProps) {
+  const { t } = useI18n();
   const [busy, setBusy] = useState(false);
   const [downloaded, setDownloaded] = useState(0);
   const [total, setTotal] = useState(0);
@@ -58,7 +60,7 @@ export function UpdateModal({ open, info, onClose, onNotify }: UpdateModalProps)
       } else if (p.status === "error") {
         setBusy(false);
         setPhase("idle");
-        setError(p.error || "Erreur pendant le téléchargement.");
+        setError(p.error || t("update.downloadError"));
       }
     }).then((fn) => {
       unlisten = fn;
@@ -73,10 +75,10 @@ export function UpdateModal({ open, info, onClose, onNotify }: UpdateModalProps)
     if (!info.asset_url || !info.asset_name) {
       if (info.release_url) {
         void invoke("open_external_url", { url: info.release_url }).catch(() => {});
-        onNotify("Page GitHub Release ouverte.");
+        onNotify(t("update.openedRelease"));
         onClose();
       } else {
-        setError("Aucun installeur Windows trouvé dans cette release.");
+        setError(t("update.noAsset"));
       }
       return;
     }
@@ -120,7 +122,7 @@ export function UpdateModal({ open, info, onClose, onNotify }: UpdateModalProps)
               <div className="flex items-center gap-2">
                 <LucidLogo className="w-4 h-4" />
                 <span className="text-[13px] font-semibold text-white">
-                  Mise à jour disponible
+                  {t("update.title")}
                 </span>
               </div>
               {!busy && (
@@ -157,8 +159,8 @@ export function UpdateModal({ open, info, onClose, onNotify }: UpdateModalProps)
                     <span className="flex items-center gap-1.5 text-zinc-200">
                       <Loader2 className="w-3 h-3 animate-spin" />
                       {phase === "launching"
-                        ? "Installation et redémarrage…"
-                        : "Téléchargement…"}
+                        ? t("update.launching")
+                        : t("update.downloading")}
                     </span>
                     <span>
                       {total > 0
@@ -187,7 +189,7 @@ export function UpdateModal({ open, info, onClose, onNotify }: UpdateModalProps)
                 onClick={onClose}
                 className="px-4 py-2 rounded-lg text-xs font-medium text-zinc-300 hover:bg-white/[0.06] disabled:opacity-40 transition-colors cursor-pointer"
               >
-                Annuler
+                {t("update.cancel")}
               </button>
               <button
                 type="button"
@@ -200,7 +202,7 @@ export function UpdateModal({ open, info, onClose, onNotify }: UpdateModalProps)
                 ) : (
                   <Download className="w-3.5 h-3.5" />
                 )}
-                Mettre à jour
+                {t("update.update")}
               </button>
             </div>
           </motion.div>

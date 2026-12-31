@@ -10,6 +10,7 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useI18n } from "../lib/i18n";
 import { SshTerminal } from "./SshTerminal";
 
 export interface PtyTab {
@@ -53,6 +54,7 @@ export function SshDrawer({
   onToggleMaximize,
   onCloseDrawer,
 }: SshDrawerProps) {
+  const { t } = useI18n();
   const [height, setHeight] = useState(260);
   const [dragging, setDragging] = useState(false);
   const [noShellIds, setNoShellIds] = useState<Set<string>>(() => new Set());
@@ -133,7 +135,7 @@ export function SshDrawer({
           <button
             type="button"
             onClick={onNewTab}
-            title="Nouveau terminal sur cette session"
+            title={t("tabs.newSshTab")}
             className="p-1 rounded-md text-zinc-400 hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
@@ -157,7 +159,7 @@ export function SshDrawer({
             <button
               type="button"
               onClick={() => onDetachTab(activeTab)}
-              title="Détacher vers l'onglet SSH"
+              title={t("ssh.drawer.detach")}
               className="p-1 rounded text-zinc-400 hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer"
             >
               <ArrowUpRight className="w-3.5 h-3.5" />
@@ -166,7 +168,7 @@ export function SshDrawer({
           <button
             type="button"
             onClick={onToggleMaximize}
-            title={maximized ? "Restaurer" : "Agrandir"}
+            title={maximized ? t("ssh.drawer.restore") : t("ssh.drawer.maximize")}
             className="p-1 rounded text-zinc-400 hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer"
           >
             {maximized ? (

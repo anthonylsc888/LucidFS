@@ -528,7 +528,7 @@ async fn write_remote_text(
 }
 
 #[tauri::command]
-fn open_editor_window(
+async fn open_editor_window(
     app: tauri::AppHandle,
     session_id: String,
     remote_path: String,
@@ -542,30 +542,41 @@ fn open_editor_window(
     );
     let title = format!("{file_name} — LucidFS");
 
-    std::thread::spawn(move || {
-        let builder = tauri::WebviewWindowBuilder::new(
-            &app,
-            label,
-            tauri::WebviewUrl::App(url.into()),
-        )
-        .title(title)
-        .inner_size(1040.0, 700.0)
-        .min_inner_size(640.0, 420.0)
-        .decorations(false)
-        .center()
-        .additional_browser_args(
-            "--disable-features=TranslateUI --disable-pinch --overscroll-history-navigation=0",
-        );
-        let builder = if let Some(icon) = app.default_window_icon() {
-            builder.icon(icon.clone()).ok()
-        } else {
-            Some(builder)
+    let (tx, rx) = tokio::sync::oneshot::channel::<Result<(), String>>();
+    let app_clone = app.clone();
+    app.run_on_main_thread(move || {
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let builder = tauri::WebviewWindowBuilder::new(
+                &app_clone,
+                label,
+                tauri::WebviewUrl::App(url.into()),
+            )
+            .title(title)
+            .inner_size(1040.0, 700.0)
+            .min_inner_size(640.0, 420.0)
+            .decorations(false)
+            .center()
+            .additional_browser_args(
+                "--disable-features=TranslateUI --disable-pinch --overscroll-history-navigation=0",
+            );
+
+            let builder = match app_clone.default_window_icon() {
+                Some(icon) => builder.icon(icon.clone()).map_err(|e| e.to_string())?,
+                None => builder,
+            };
+            builder.build().map(|_| ()).map_err(|e| e.to_string())
+        }));
+
+        let final_res = match result {
+            Ok(inner) => inner,
+            Err(_) => Err("Erreur interne lors de la création de la fenêtre éditeur".into()),
         };
-        if let Some(b) = builder {
-            let _ = b.build();
-        }
-    });
-    Ok(())
+        let _ = tx.send(final_res);
+    })
+    .map_err(|e| format!("Impossible d'ouvrir l'éditeur : {e}"))?;
+
+    rx.await
+        .map_err(|_| "La fenêtre éditeur n'a pas pu être initialisée".to_string())?
 }
 
 fn urlencoding_encode(input: &str) -> String {
@@ -3393,6 +3404,20 @@ async fn download_and_install_update(
 }
 
 fn main() {
+    std::panic::set_hook(Box::new(|info| {
+        if let Ok(local) = std::env::var("LOCALAPPDATA") {
+            let log_dir = PathBuf::from(local).join("LucidFS");
+            let _ = std::fs::create_dir_all(&log_dir);
+            let log_path = log_dir.join("crash.log");
+            let line = format!("[{}] PANIC: {info}\n", Utc::now().to_rfc3339());
+            let _ = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(log_path)
+                .and_then(|mut f| std::io::Write::write_all(&mut f, line.as_bytes()));
+        }
+    }));
+
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {

@@ -11,6 +11,7 @@ import {
   X,
 } from "lucide-react";
 import React, { useEffect, useState } from "react";
+import { useI18n } from "../lib/i18n";
 import { LucidLogo } from "./LucidLogo";
 import { SaveSiteModal } from "./SaveSiteModal";
 import { Select, type SelectOption } from "./Select";
@@ -127,6 +128,7 @@ export function LoginModal({
   onOpenLocalShell,
   onImportSshConfig,
 }: LoginModalProps) {
+  const { t } = useI18n();
   const defaultProto: Protocol = mode === "ssh" ? "SSH" : "SFTP";
   const visibleProfiles = profiles.filter((p) =>
     mode === "ssh" ? p.protocol === "ssh" : (p.protocol ?? "sftp") !== "ssh"
@@ -341,13 +343,13 @@ export function LoginModal({
                     >
                       <Plus className="w-3.5 h-3.5" />
                     </span>
-                    <span className="relative z-10 truncate">Nouveau Site</span>
+                    <span className="relative z-10 truncate">{t("login.newSite")}</span>
                   </button>
 
                   {visibleProfiles.length > 0 && (
                     <div className="pt-2 space-y-1">
                       <div className="px-2.5 pb-1 text-xs font-medium text-zinc-500">
-                        {mode === "ssh" ? "Hôtes SSH" : "Sessions"}
+                        {mode === "ssh" ? t("login.sshHosts") : t("login.sessions")}
                       </div>
                       {visibleProfiles.map((p) => {
                         const active = selectedId === p.id;
@@ -390,7 +392,7 @@ export function LoginModal({
                   {mode === "ssh" && (onOpenLocalShell || onImportSshConfig) && (
                     <div className="mt-auto pt-3 border-t border-white/[0.06] space-y-1">
                       <div className="px-2.5 pb-1 text-[11px] font-medium text-zinc-500">
-                        Rapide
+                        {t("login.quick")}
                       </div>
                       {onOpenLocalShell && (
                         <>
@@ -403,7 +405,7 @@ export function LoginModal({
                             className="w-full flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs text-zinc-400 hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer"
                           >
                             <Terminal className="w-3.5 h-3.5 shrink-0" />
-                            <span>PowerShell local</span>
+                            <span>{t("login.localPowerShell")}</span>
                           </button>
                           <button
                             type="button"
@@ -414,7 +416,7 @@ export function LoginModal({
                             className="w-full flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs text-zinc-400 hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer"
                           >
                             <Terminal className="w-3.5 h-3.5 shrink-0" />
-                            <span>WSL local</span>
+                            <span>{t("login.localWsl")}</span>
                           </button>
                         </>
                       )}
@@ -425,7 +427,7 @@ export function LoginModal({
                           className="w-full flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs text-zinc-400 hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer"
                         >
                           <FileInput className="w-3.5 h-3.5 shrink-0" />
-                          <span>Importer ~/.ssh/config</span>
+                          <span>{t("login.importSshConfig")}</span>
                         </button>
                       )}
                     </div>
@@ -439,7 +441,7 @@ export function LoginModal({
 
                   <div>
                     <label className="block text-xs text-zinc-400 mb-1.5">
-                      {mode === "ssh" ? "Protocole" : "Protocole de fichier"}
+                      {mode === "ssh" ? t("login.protocol") : t("login.fileProtocol")}
                     </label>
                     <Select
                       value={protocol}
@@ -498,7 +500,7 @@ export function LoginModal({
                   <div className="grid grid-cols-[1fr_104px] gap-3">
                     <div>
                       <label className="block text-xs text-zinc-400 mb-1.5">
-                        {mode === "ssh" ? "IP ou Nom d'hôte" : "Nom d'hôte"}
+                        {mode === "ssh" ? t("login.hostOrIpLabel") : t("login.hostLabel")}
                       </label>
                       <input
                         required
@@ -517,7 +519,7 @@ export function LoginModal({
                     </div>
                     <div>
                       <label className="block text-xs text-zinc-400 mb-1.5">
-                        Numéro de port
+                        {t("login.portLabel")}
                       </label>
                       <input
                         type="number"
@@ -534,7 +536,7 @@ export function LoginModal({
                   <div className="grid grid-cols-2 gap-3">
                     <div>
                       <label className="block text-xs text-zinc-400 mb-1.5">
-                        {protocol === "S3" ? "Access Key" : "Nom d'utilisateur"}
+                        {protocol === "S3" ? t("login.accessKey") : t("login.username")}
                       </label>
                       <input
                         required
@@ -546,7 +548,7 @@ export function LoginModal({
                     </div>
                     <div>
                       <label className="block text-xs text-zinc-400 mb-1.5">
-                        {protocol === "S3" ? "Secret Key" : "Mot de passe"}
+                        {protocol === "S3" ? t("login.secretKey") : t("login.password")}
                       </label>
                       <input
                         type="password"
@@ -561,7 +563,7 @@ export function LoginModal({
                   {mode === "ssh" && (
                     <div>
                       <label className="block text-xs text-zinc-400 mb-1.5">
-                        Commande de démarrage <span className="text-zinc-600">(optionnel)</span>
+                        {t("login.startupCmd")}
                       </label>
                       <input
                         value={startupCommand}
@@ -582,7 +584,7 @@ export function LoginModal({
                           void onDeleteProfile(id);
                         }}
                         className="p-1.5 rounded-lg text-zinc-500 hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
-                        title="Supprimer ce profil"
+                        title={t("menu.deleteProfile")}
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -595,7 +597,7 @@ export function LoginModal({
                       className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-zinc-300 hover:text-white hover:bg-white/[0.06] disabled:opacity-35 transition-colors cursor-pointer"
                     >
                       <Save className="w-3.5 h-3.5" />
-                      <span>Enregistrer</span>
+                      <span>{t("login.saveProfile")}</span>
                     </button>
                   </div>
                 </div>
@@ -607,7 +609,7 @@ export function LoginModal({
                   onClick={onClose}
                   className="px-4 py-2 rounded-lg text-xs font-medium text-zinc-300 hover:bg-white/[0.06] border border-white/[0.07] transition-colors cursor-pointer"
                 >
-                  Fermer
+                  {t("common.close")}
                 </button>
                 <button
                   type="submit"
@@ -615,7 +617,7 @@ export function LoginModal({
                   className="flex items-center gap-2 px-5 py-2 rounded-lg text-xs font-semibold bg-white hover:bg-zinc-200 text-[#0f0f12] disabled:opacity-40 transition-colors cursor-pointer"
                 >
                   <LogIn className="w-3.5 h-3.5" />
-                  <span>Connexion</span>
+                  <span>{t("login.connectBtn")}</span>
                 </button>
               </div>
             </motion.form>

@@ -7,6 +7,7 @@ import { Check, FolderOpen, Loader2, Minus, Play, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import ReactDOM from "react-dom/client";
 import { LucidLogo } from "./components/LucidLogo";
+import { I18nProvider, useI18n } from "./lib/i18n";
 import "./index.css";
 
 interface InstallProgress {
@@ -15,6 +16,7 @@ interface InstallProgress {
 }
 
 function InstallerApp() {
+  const { t } = useI18n();
   const [installDir, setInstallDir] = useState("");
   const [desktopShortcut, setDesktopShortcut] = useState(true);
   const [startMenuShortcut, setStartMenuShortcut] = useState(true);
@@ -129,10 +131,10 @@ function InstallerApp() {
                 <LucidLogo className="w-12 h-12 shrink-0" />
                 <div>
                   <h1 className="text-lg font-semibold text-white tracking-tight">
-                    Installer LucidFS
+                    {t("installer.title")}
                   </h1>
                   <p className="text-xs text-zinc-500 mt-0.5">
-                    Client SFTP, FTP, S3, WebDAV et terminal SSH moderne pour Windows.
+                    {t("installer.subtitle")}
                   </p>
                 </div>
               </div>
@@ -140,7 +142,7 @@ function InstallerApp() {
               <div className="space-y-4 my-6">
                 <div className="space-y-1.5">
                   <label className="text-xs font-medium text-zinc-400">
-                    Dossier d&apos;installation
+                    {t("installer.folder")}
                   </label>
                   <div className="flex items-center gap-2">
                     <input
@@ -154,7 +156,7 @@ function InstallerApp() {
                       className="h-[34px] px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.11] border border-white/[0.08] text-xs text-zinc-200 flex items-center gap-1.5 cursor-pointer transition-colors"
                     >
                       <FolderOpen className="w-3.5 h-3.5" />
-                      Parcourir
+                      {t("common.browse")}
                     </button>
                   </div>
                 </div>
@@ -167,7 +169,7 @@ function InstallerApp() {
                       onChange={(e) => setDesktopShortcut(e.target.checked)}
                       className="accent-white rounded"
                     />
-                    Raccourci sur le Bureau
+                    {t("installer.desktopShortcut")}
                   </label>
                   <label className="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer">
                     <input
@@ -176,7 +178,7 @@ function InstallerApp() {
                       onChange={(e) => setStartMenuShortcut(e.target.checked)}
                       className="accent-white rounded"
                     />
-                    Menu Démarrer
+                    {t("installer.startMenuShortcut")}
                   </label>
                 </div>
               </div>
@@ -187,14 +189,14 @@ function InstallerApp() {
                   onClick={() => void getCurrentWindow().close()}
                   className="px-4 py-2 rounded-lg text-xs font-medium text-zinc-400 hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer"
                 >
-                  Annuler
+                  {t("common.cancel")}
                 </button>
                 <button
                   type="button"
                   onClick={() => void handleInstall()}
                   className="px-5 py-2 rounded-lg bg-white hover:bg-zinc-200 text-[#0f0f12] text-xs font-semibold transition-colors cursor-pointer"
                 >
-                  Installer
+                  {t("installer.install")}
                 </button>
               </div>
             </motion.div>
@@ -212,7 +214,7 @@ function InstallerApp() {
               <LucidLogo className="w-12 h-12" />
               <div className="space-y-1">
                 <h2 className="text-base font-semibold text-white">
-                  Installation en cours…
+                  {t("installer.installing")}
                 </h2>
                 <p className="text-xs text-zinc-500 flex items-center justify-center gap-1.5">
                   <Loader2 className="w-3 h-3 animate-spin" />
@@ -246,7 +248,7 @@ function InstallerApp() {
               <Check className="w-9 h-9 text-emerald-400 stroke-[2]" />
               <div>
                 <h2 className="text-base font-semibold text-white">
-                  LucidFS est installé
+                  {t("installer.doneTitle")}
                 </h2>
                 <p className="text-xs text-zinc-500 mt-1 max-w-xs break-all">
                   {installDir}
@@ -258,7 +260,7 @@ function InstallerApp() {
                   onClick={() => void getCurrentWindow().close()}
                   className="px-4 py-2 rounded-lg text-xs font-medium text-zinc-400 hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer"
                 >
-                  Fermer
+                  {t("common.close")}
                 </button>
                 <button
                   type="button"
@@ -266,7 +268,7 @@ function InstallerApp() {
                   className="flex items-center gap-1.5 px-5 py-2 rounded-lg bg-white hover:bg-zinc-200 text-[#0f0f12] text-xs font-semibold transition-colors cursor-pointer"
                 >
                   <Play className="w-3.5 h-3.5" />
-                  Lancer LucidFS
+                  {t("installer.launch")}
                 </button>
               </div>
             </motion.div>
@@ -281,7 +283,7 @@ function InstallerApp() {
             >
               <X className="w-9 h-9 text-rose-400 stroke-[2]" />
               <h2 className="text-base font-semibold text-rose-400">
-                Erreur d&apos;installation
+                {t("installer.errorTitle")}
               </h2>
               <p className="text-xs text-zinc-400 max-w-sm break-words">{error}</p>
               <button
@@ -289,7 +291,7 @@ function InstallerApp() {
                 onClick={() => setPhase("ready")}
                 className="px-4 py-2 rounded-lg bg-white text-[#0f0f12] text-xs font-semibold cursor-pointer"
               >
-                Réessayer
+                {t("common.retry")}
               </button>
             </motion.div>
           )}
@@ -299,4 +301,8 @@ function InstallerApp() {
   );
 }
 
-ReactDOM.createRoot(document.getElementById("root")!).render(<InstallerApp />);
+ReactDOM.createRoot(document.getElementById("root")!).render(
+  <I18nProvider>
+    <InstallerApp />
+  </I18nProvider>
+);

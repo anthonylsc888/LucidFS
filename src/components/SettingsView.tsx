@@ -14,6 +14,7 @@ import {
   Zap,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { LOCALES, useI18n } from "../lib/i18n";
 import { applyTheme, getStoredThemeId, THEMES, type ThemeId } from "../lib/themes";
 
 export interface AppSettings {
@@ -61,15 +62,6 @@ type Category =
   | "terminal"
   | "security"
   | "advanced";
-
-const CATEGORIES: { id: Category; label: string; icon: typeof SlidersHorizontal }[] = [
-  { id: "general", label: "Général", icon: SlidersHorizontal },
-  { id: "appearance", label: "Apparence", icon: Palette },
-  { id: "transfers", label: "Transferts", icon: Zap },
-  { id: "terminal", label: "Terminal", icon: Terminal },
-  { id: "security", label: "Sécurité", icon: Lock },
-  { id: "advanced", label: "Avancé", icon: Settings2 },
-];
 
 export const DEFAULT_SETTINGS: AppSettings = {
   pool_size: 2,
@@ -154,6 +146,7 @@ export function SettingsView({
   onLockNow,
   onProfilesImported,
 }: SettingsViewProps) {
+  const { locale, setLocale, t } = useI18n();
   const [category, setCategory] = useState<Category>("general");
   const [form, setForm] = useState<AppSettings>(DEFAULT_SETTINGS);
   const [activeTheme, setActiveTheme] = useState<ThemeId>(() => getStoredThemeId());
@@ -162,10 +155,19 @@ export function SettingsView({
   const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null);
   const saveTimerRef = useRef<number | null>(null);
 
+  const CATEGORIES: { id: Category; label: string; icon: typeof SlidersHorizontal }[] = [
+    { id: "general", label: t("settings.cat.general"), icon: SlidersHorizontal },
+    { id: "appearance", label: t("settings.cat.appearance"), icon: Palette },
+    { id: "transfers", label: t("settings.cat.transfers"), icon: Zap },
+    { id: "terminal", label: t("settings.cat.terminal"), icon: Terminal },
+    { id: "security", label: t("settings.cat.security"), icon: Lock },
+    { id: "advanced", label: t("settings.cat.advanced"), icon: Settings2 },
+  ];
+
   useEffect(() => {
     void invoke<AppSettings>("get_app_settings")
       .then((s) => setForm({ ...DEFAULT_SETTINGS, ...s }))
-      .catch((err) => onNotify(`Erreur chargement paramètres : ${String(err)}`));
+      .catch((err) => onNotify(`${t("common.error")}: ${String(err)}`));
   }, []);
 
   const persist = (next: AppSettings) => {
@@ -178,36 +180,36 @@ export function SettingsView({
           setSavedFlash(true);
           window.setTimeout(() => setSavedFlash(false), 1200);
         })
-        .catch((err) => onNotify(`Erreur sauvegarde : ${String(err)}`));
+        .catch((err) => onNotify(`${t("common.error")}: ${String(err)}`));
     }, 150);
   };
 
   const handleExportVault = async () => {
     const dest = await saveDialog({
       defaultPath: "profiles.vault",
-      filters: [{ name: "Coffre-fort LucidFS", extensions: ["vault"] }],
+      filters: [{ name: "LucidFS Vault", extensions: ["vault"] }],
     });
     if (!dest) return;
     try {
       await invoke("vault_export", { destPath: dest });
-      onNotify("Coffre-fort exporté avec succès.");
+      onNotify(t("settings.security.vaultExported"));
     } catch (err) {
-      onNotify(`Erreur export : ${String(err)}`);
+      onNotify(`${t("common.error")}: ${String(err)}`);
     }
   };
 
   const handleImportVault = async () => {
     const src = await openDialog({
       multiple: false,
-      filters: [{ name: "Coffre-fort LucidFS", extensions: ["vault"] }],
+      filters: [{ name: "LucidFS Vault", extensions: ["vault"] }],
     });
     if (!src || Array.isArray(src)) return;
     try {
       await invoke("vault_import", { srcPath: src });
       onProfilesImported?.();
-      onNotify("Coffre-fort importé avec succès.");
+      onNotify(t("settings.security.vaultImported"));
     } catch (err) {
-      onNotify(`Erreur import : ${String(err)}`);
+      onNotify(`${t("common.error")}: ${String(err)}`);
     }
   };
 
@@ -219,14 +221,19 @@ export function SettingsView({
       });
       setUpdateInfo(res);
       if (res.update_available && res.latest_version) {
-        onNotify(`Nouvelle version disponible : v${res.latest_version}`);
+        onNotify(
+          t("settings.advanced.updateFound", {
+            latest: res.latest_version,
+            current: res.current_version,
+          })
+        );
       } else if (res.latest_version) {
-        onNotify(`LucidFS est à jour (v${res.current_version}).`);
+        onNotify(t("settings.advanced.upToDate", { version: res.current_version }));
       } else if (res.notes) {
         onNotify(res.notes);
       }
     } catch (err) {
-      onNotify(`Impossible de vérifier les mises à jour : ${String(err)}`);
+      onNotify(`${t("common.error")}: ${String(err)}`);
     } finally {
       setCheckingUpdate(false);
     }
@@ -240,10 +247,9 @@ export function SettingsView({
       transition={{ duration: 0.16 }}
       className="flex-1 min-h-0 flex bg-[#0f0f12] overflow-hidden"
     >
-
       <aside className="w-52 shrink-0 bg-[#111115] border-r border-white/[0.06] p-3 flex flex-col gap-1 select-none">
         <div className="px-2.5 pt-1 pb-2 text-[11px] font-medium text-zinc-500">
-          Paramètres
+          {t("settings.title")}
         </div>
         {CATEGORIES.map(({ id, label, icon: Icon }) => {
           const active = category === id;
@@ -279,7 +285,7 @@ export function SettingsView({
                 className="flex items-center gap-1 text-emerald-400"
               >
                 <Check className="w-3 h-3" />
-                Enregistré
+                {t("common.saved")}
               </motion.span>
             )}
           </AnimatePresence>
@@ -297,15 +303,43 @@ export function SettingsView({
                 exit={{ opacity: 0, y: -4 }}
                 transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
               >
-                <h2 className="text-base font-semibold text-white">Général</h2>
+                <h2 className="text-base font-semibold text-white">
+                  {t("settings.general.title")}
+                </h2>
                 <p className="text-xs text-zinc-500 mt-1 mb-4">
-                  Disposition de l&apos;explorateur et préférences d&apos;utilisation.
+                  {t("settings.general.subtitle")}
                 </p>
 
                 <div className="divide-y divide-white/[0.05] border-t border-white/[0.05]">
                   <SettingRow
-                    title="Double-panneau local"
-                    description="Affiche tes fichiers Windows à gauche et le serveur à droite."
+                    title={t("settings.general.language")}
+                    description={t("settings.general.languageDesc")}
+                  >
+                    <div className="flex items-center gap-1 p-0.5 rounded-lg bg-white/[0.05] border border-white/[0.08]">
+                      {LOCALES.map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => {
+                            setLocale(opt.id);
+                            setSavedFlash(true);
+                            window.setTimeout(() => setSavedFlash(false), 1200);
+                          }}
+                          className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                            locale === opt.id
+                              ? "bg-white text-[#0f0f12]"
+                              : "text-zinc-400 hover:text-white"
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </SettingRow>
+
+                  <SettingRow
+                    title={t("settings.general.dualPane")}
+                    description={t("settings.general.dualPaneDesc")}
                   >
                     <Toggle
                       checked={form.show_local_pane}
@@ -314,8 +348,8 @@ export function SettingsView({
                   </SettingRow>
 
                   <SettingRow
-                    title="Restaurer les onglets au démarrage"
-                    description="Rouvre automatiquement tes derniers onglets et dossiers visités."
+                    title={t("settings.general.restoreTabs")}
+                    description={t("settings.general.restoreTabsDesc")}
                   >
                     <Toggle
                       checked={form.restore_tabs_on_start}
@@ -324,8 +358,8 @@ export function SettingsView({
                   </SettingRow>
 
                   <SettingRow
-                    title="Auto-upload à la sauvegarde externe"
-                    description="Envoie automatiquement le fichier modifié lorsqu'il est ouvert dans VS Code, Notepad++, etc."
+                    title={t("settings.general.autoUpload")}
+                    description={t("settings.general.autoUploadDesc")}
                   >
                     <Toggle
                       checked={form.auto_upload_external_edit}
@@ -344,59 +378,63 @@ export function SettingsView({
                 exit={{ opacity: 0, y: -4 }}
                 transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
               >
-                <h2 className="text-base font-semibold text-white">Apparence</h2>
+                <h2 className="text-base font-semibold text-white">
+                  {t("settings.appearance.title")}
+                </h2>
                 <p className="text-xs text-zinc-500 mt-1 mb-5">
-                  Choisis le thème de l&apos;application et du terminal SSH.
+                  {t("settings.appearance.subtitle")}
                 </p>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {THEMES.map((t) => {
-                    const selected = activeTheme === t.id;
+                  {THEMES.map((theme) => {
+                    const selected = activeTheme === theme.id;
+                    const themeName = t(`theme.${theme.id}.name` as Parameters<typeof t>[0]);
+                    const themeSubtitle = t(`theme.${theme.id}.subtitle` as Parameters<typeof t>[0]);
                     return (
                       <motion.button
-                        key={t.id}
+                        key={theme.id}
                         type="button"
                         whileTap={{ scale: 0.985 }}
                         onClick={(e) => {
-                          applyTheme(t.id, { x: e.clientX, y: e.clientY });
-                          setActiveTheme(t.id);
+                          applyTheme(theme.id, { x: e.clientX, y: e.clientY });
+                          setActiveTheme(theme.id);
                         }}
                         style={{
-                          borderColor: selected ? t.accent : "var(--border-subtle)",
+                          borderColor: selected ? theme.accent : "var(--border-subtle)",
                           backgroundColor: "var(--bg-elevated)",
                         }}
                         className="group rounded-xl border p-3 text-left transition-all cursor-pointer flex items-center gap-3 hover:opacity-95"
                       >
                         <div
                           style={{
-                            backgroundColor: t.bgSurface,
-                            borderColor: t.borderSubtle,
+                            backgroundColor: theme.bgSurface,
+                            borderColor: theme.borderSubtle,
                           }}
                           className="w-12 h-9 rounded-lg border overflow-hidden flex flex-col shrink-0 shadow-xs"
                         >
                           <div
                             style={{
-                              backgroundColor: t.bgPanel,
-                              borderBottom: `1px solid ${t.borderSubtle}`,
+                              backgroundColor: theme.bgPanel,
+                              borderBottom: `1px solid ${theme.borderSubtle}`,
                             }}
                             className="h-3 px-1 flex items-center gap-0.5"
                           >
                             <span
-                              style={{ backgroundColor: t.accent }}
+                              style={{ backgroundColor: theme.accent }}
                               className="w-1.5 h-1.5 rounded-full"
                             />
                             <span
-                              style={{ backgroundColor: t.textMuted }}
+                              style={{ backgroundColor: theme.textMuted }}
                               className="w-3 h-1 rounded-full opacity-50"
                             />
                           </div>
                           <div className="flex-1 p-1 flex flex-col justify-center gap-1">
                             <span
-                              style={{ backgroundColor: t.textPrimary }}
+                              style={{ backgroundColor: theme.textPrimary }}
                               className="w-6 h-1 rounded-full opacity-80"
                             />
                             <span
-                              style={{ backgroundColor: t.textSecondary }}
+                              style={{ backgroundColor: theme.textSecondary }}
                               className="w-4 h-1 rounded-full opacity-45"
                             />
                           </div>
@@ -404,18 +442,18 @@ export function SettingsView({
 
                         <div className="min-w-0 flex-1">
                           <div className="text-[13px] font-semibold text-white truncate">
-                            {t.name}
+                            {themeName}
                           </div>
                           <div className="text-[11px] text-zinc-500 truncate">
-                            {t.subtitle}
+                            {themeSubtitle}
                           </div>
                         </div>
 
                         {selected && (
                           <span
                             style={{
-                              backgroundColor: t.accent,
-                              color: t.accentText,
+                              backgroundColor: theme.accent,
+                              color: theme.accentText,
                             }}
                             className="w-5 h-5 rounded-full flex items-center justify-center shrink-0"
                           >
@@ -437,15 +475,17 @@ export function SettingsView({
                 exit={{ opacity: 0, y: -4 }}
                 transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
               >
-                <h2 className="text-base font-semibold text-white">Transferts</h2>
+                <h2 className="text-base font-semibold text-white">
+                  {t("settings.transfers.title")}
+                </h2>
                 <p className="text-xs text-zinc-500 mt-1 mb-4">
-                  Moteur pipeliné, limiteur de débit, reprise persistante et notifications.
+                  {t("settings.transfers.subtitle")}
                 </p>
 
                 <div className="divide-y divide-white/[0.05] border-t border-white/[0.05]">
                   <SettingRow
-                    title="Connexions parallèles"
-                    description="Nombre de canaux SFTP utilisés par session (1 à 8)."
+                    title={t("settings.transfers.poolSize")}
+                    description={t("settings.transfers.poolSizeDesc")}
                   >
                     <input
                       type="number"
@@ -463,8 +503,8 @@ export function SettingsView({
                   </SettingRow>
 
                   <SettingRow
-                    title="Taille de chunk (Kio)"
-                    description="Taille des blocs lus/écrits lors des transferts en streaming."
+                    title={t("settings.transfers.chunkSize")}
+                    description={t("settings.transfers.chunkSizeDesc")}
                   >
                     <input
                       type="number"
@@ -483,8 +523,8 @@ export function SettingsView({
                   </SettingRow>
 
                   <SettingRow
-                    title="Limiteur de débit (Ko/s)"
-                    description="0 = vitesse illimitée. Utile pour ne pas saturer ta connexion."
+                    title={t("settings.transfers.bandwidthLimit")}
+                    description={t("settings.transfers.bandwidthLimitDesc")}
                   >
                     <input
                       type="number"
@@ -503,8 +543,8 @@ export function SettingsView({
                   </SettingRow>
 
                   <SettingRow
-                    title="Tentatives de reprise"
-                    description="Nombre d'essais automatiques après une coupure réseau."
+                    title={t("settings.transfers.maxRetries")}
+                    description={t("settings.transfers.maxRetriesDesc")}
                   >
                     <input
                       type="number"
@@ -522,8 +562,8 @@ export function SettingsView({
                   </SettingRow>
 
                   <SettingRow
-                    title="File de transfert persistante"
-                    description="Sauvegarde les transferts en cours pour les reprendre après un redémarrage."
+                    title={t("settings.transfers.persistQueue")}
+                    description={t("settings.transfers.persistQueueDesc")}
                   >
                     <Toggle
                       checked={form.persist_transfer_queue}
@@ -532,8 +572,8 @@ export function SettingsView({
                   </SettingRow>
 
                   <SettingRow
-                    title="Préférer tar + zstd"
-                    description="Bascule automatiquement vers gzip si zstd est absent sur le serveur."
+                    title={t("settings.transfers.autoZstd")}
+                    description={t("settings.transfers.autoZstdDesc")}
                   >
                     <Toggle
                       checked={form.auto_zstd}
@@ -542,8 +582,8 @@ export function SettingsView({
                   </SettingRow>
 
                   <SettingRow
-                    title="Notifications Windows"
-                    description="Affiche une notification native lorsqu'un gros transfert se termine."
+                    title={t("settings.transfers.toastNotify")}
+                    description={t("settings.transfers.toastNotifyDesc")}
                   >
                     <Toggle
                       checked={form.notify_on_transfer_done}
@@ -562,15 +602,17 @@ export function SettingsView({
                 exit={{ opacity: 0, y: -4 }}
                 transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
               >
-                <h2 className="text-base font-semibold text-white">Terminal SSH</h2>
+                <h2 className="text-base font-semibold text-white">
+                  {t("settings.terminal.title")}
+                </h2>
                 <p className="text-xs text-zinc-500 mt-1 mb-4">
-                  Apparence et mémoire du terminal intégré et de l&apos;espace SSH.
+                  {t("settings.terminal.subtitle")}
                 </p>
 
                 <div className="divide-y divide-white/[0.05] border-t border-white/[0.05]">
                   <SettingRow
-                    title="Taille de police (px)"
-                    description="Taille des caractères dans le terminal xterm (10 à 22)."
+                    title={t("settings.terminal.fontSize")}
+                    description={t("settings.terminal.fontSizeDesc")}
                   >
                     <input
                       type="number"
@@ -588,15 +630,15 @@ export function SettingsView({
                   </SettingRow>
 
                   <SettingRow
-                    title="Style du curseur"
-                    description="Forme du curseur dans les terminaux distants et locaux."
+                    title={t("settings.terminal.cursorStyle")}
+                    description={t("settings.terminal.cursorStyleDesc")}
                   >
                     <div className="flex items-center gap-1 p-0.5 rounded-lg bg-white/[0.05] border border-white/[0.08]">
                       {(
                         [
-                          { id: "bar", label: "Barre" },
-                          { id: "block", label: "Bloc" },
-                          { id: "underline", label: "Ligne" },
+                          { id: "bar", label: t("settings.terminal.cursorBar") },
+                          { id: "block", label: t("settings.terminal.cursorBlock") },
+                          { id: "underline", label: t("settings.terminal.cursorUnderline") },
                         ] as const
                       ).map((opt) => (
                         <button
@@ -616,8 +658,8 @@ export function SettingsView({
                   </SettingRow>
 
                   <SettingRow
-                    title="Historique (lignes scrollback)"
-                    description="Nombre maximum de lignes conservées en mémoire par terminal."
+                    title={t("settings.terminal.scrollback")}
+                    description={t("settings.terminal.scrollbackDesc")}
                   >
                     <input
                       type="number"
@@ -649,15 +691,17 @@ export function SettingsView({
                 exit={{ opacity: 0, y: -4 }}
                 transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
               >
-                <h2 className="text-base font-semibold text-white">Sécurité</h2>
+                <h2 className="text-base font-semibold text-white">
+                  {t("settings.security.title")}
+                </h2>
                 <p className="text-xs text-zinc-500 mt-1 mb-4">
-                  Coffre-fort local chiffré avec Argon2id et XChaCha20-Poly1305.
+                  {t("settings.security.subtitle")}
                 </p>
 
                 <div className="divide-y divide-white/[0.05] border-t border-white/[0.05]">
                   <SettingRow
-                    title="Vérification stricte known_hosts"
-                    description="Bloque toute connexion dont l'empreinte SHA-256 a changé."
+                    title={t("settings.security.knownHosts")}
+                    description={t("settings.security.knownHostsDesc")}
                   >
                     <Toggle
                       checked={form.strict_known_hosts}
@@ -666,8 +710,8 @@ export function SettingsView({
                   </SettingRow>
 
                   <SettingRow
-                    title="Effacement sécurisé des fichiers temporaires"
-                    description="Écrase et supprime les copies locales éditées à la fermeture."
+                    title={t("settings.security.wipeTemp")}
+                    description={t("settings.security.wipeTempDesc")}
                   >
                     <Toggle
                       checked={form.wipe_temp}
@@ -676,8 +720,8 @@ export function SettingsView({
                   </SettingRow>
 
                   <SettingRow
-                    title="Mot de passe maître au démarrage"
-                    description="Exige le mot de passe maître Argon2id pour déverrouiller le coffre-fort."
+                    title={t("settings.security.masterPassword")}
+                    description={t("settings.security.masterPasswordDesc")}
                   >
                     <Toggle
                       checked={form.use_master_password}
@@ -686,8 +730,8 @@ export function SettingsView({
                   </SettingRow>
 
                   <SettingRow
-                    title="Verrouillage auto (minutes)"
-                    description="0 = désactivé. Verrouille l'app après une période d'inactivité."
+                    title={t("settings.security.lockTimeout")}
+                    description={t("settings.security.lockTimeoutDesc")}
                   >
                     <input
                       type="number"
@@ -705,8 +749,8 @@ export function SettingsView({
                   </SettingRow>
 
                   <SettingRow
-                    title="Sauvegarde du coffre-fort (profiles.vault)"
-                    description="Exporte ou restaure une copie chiffrée de tous tes serveurs."
+                    title={t("settings.security.vaultBackup")}
+                    description={t("settings.security.vaultBackupDesc")}
                   >
                     <div className="flex items-center gap-2">
                       <button
@@ -715,7 +759,7 @@ export function SettingsView({
                         className={actionBtnClass}
                       >
                         <Download className="w-3.5 h-3.5" />
-                        Exporter
+                        {t("common.export")}
                       </button>
                       <button
                         type="button"
@@ -723,15 +767,15 @@ export function SettingsView({
                         className={actionBtnClass}
                       >
                         <Upload className="w-3.5 h-3.5" />
-                        Importer
+                        {t("common.import")}
                       </button>
                     </div>
                   </SettingRow>
 
                   {onLockNow && (
                     <SettingRow
-                      title="Verrouiller LucidFS"
-                      description="Affiche immédiatement l'écran de verrouillage."
+                      title={t("settings.security.lockNow")}
+                      description={t("settings.security.lockNowDesc")}
                     >
                       <button
                         type="button"
@@ -739,7 +783,7 @@ export function SettingsView({
                         className={actionBtnClass}
                       >
                         <Lock className="w-3.5 h-3.5" />
-                        Verrouiller
+                        {t("common.lock")}
                       </button>
                     </SettingRow>
                   )}
@@ -755,15 +799,17 @@ export function SettingsView({
                 exit={{ opacity: 0, y: -4 }}
                 transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
               >
-                <h2 className="text-base font-semibold text-white">Avancé</h2>
+                <h2 className="text-base font-semibold text-white">
+                  {t("settings.advanced.title")}
+                </h2>
                 <p className="text-xs text-zinc-500 mt-1 mb-4">
-                  Intégration système Windows et vérification automatique des mises à jour.
+                  {t("settings.advanced.subtitle")}
                 </p>
 
                 <div className="divide-y divide-white/[0.05] border-t border-white/[0.05]">
                   <SettingRow
-                    title="Réduire dans la zone de notification"
-                    description="Fermer la fenêtre garde LucidFS actif dans le System Tray pour finir les transferts."
+                    title={t("settings.advanced.tray")}
+                    description={t("settings.advanced.trayDesc")}
                   >
                     <Toggle
                       checked={form.minimize_to_tray}
@@ -772,8 +818,8 @@ export function SettingsView({
                   </SettingRow>
 
                   <SettingRow
-                    title="Vérifier les mises à jour au lancement"
-                    description="Recherche automatiquement les nouvelles versions sur GitHub."
+                    title={t("settings.advanced.autoCheck")}
+                    description={t("settings.advanced.autoCheckDesc")}
                   >
                     <Toggle
                       checked={form.auto_check_updates}
@@ -782,13 +828,18 @@ export function SettingsView({
                   </SettingRow>
 
                   <SettingRow
-                    title="Mises à jour"
+                    title={t("settings.advanced.updates")}
                     description={
                       updateInfo?.latest_version
                         ? updateInfo.update_available
-                          ? `Version v${updateInfo.latest_version} disponible (actuelle : v${updateInfo.current_version}).`
-                          : `LucidFS est à jour (v${updateInfo.current_version}).`
-                        : "Vérifie si une nouvelle version de LucidFS est disponible."
+                          ? t("settings.advanced.updateFound", {
+                              latest: updateInfo.latest_version,
+                              current: updateInfo.current_version,
+                            })
+                          : t("settings.advanced.upToDate", {
+                              version: updateInfo.current_version,
+                            })
+                        : t("settings.advanced.updatesDesc")
                     }
                   >
                     <button
@@ -800,7 +851,7 @@ export function SettingsView({
                       <RefreshCw
                         className={`w-3.5 h-3.5 ${checkingUpdate ? "animate-spin" : ""}`}
                       />
-                      Vérifier
+                      {t("common.check")}
                     </button>
                   </SettingRow>
                 </div>

@@ -20,6 +20,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useI18n } from "../lib/i18n";
 
 export interface CommandSnippet {
   id: string;
@@ -105,6 +106,7 @@ export function SshSidePanel({
   onClearAudit,
   onNotify,
 }: SshSidePanelProps) {
+  const { t } = useI18n();
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState("");
   const [command, setCommand] = useState("");
@@ -217,10 +219,10 @@ export function SshSidePanel({
       <div className="h-9 shrink-0 pl-2.5 pr-11 bg-[#111115] border-b border-white/[0.06] flex items-center gap-0.5 select-none">
         {(
           [
-            { id: "snippets", label: "Snippets" },
-            { id: "tunnels", label: "Tunnels" },
-            { id: "keys", label: "Clés" },
-            { id: "audit", label: "Audit" },
+            { id: "snippets", label: t("ssh.side.snippets") },
+            { id: "tunnels", label: t("ssh.side.tunnels") },
+            { id: "keys", label: t("ssh.side.keys") },
+            { id: "audit", label: t("ssh.side.audit") },
           ] as const
         ).map(({ id, label }) => {
           const active = activeTab === id;
@@ -267,7 +269,7 @@ export function SshSidePanel({
                   className="flex items-center gap-1 px-2 py-1 rounded-md hover:bg-white/[0.06] text-[11px] font-medium text-zinc-300 hover:text-white transition-colors cursor-pointer"
                 >
                   <Plus className="w-3 h-3" />
-                  Nouveau
+                  {t("common.new")}
                 </button>
               </div>
 
@@ -286,18 +288,18 @@ export function SshSidePanel({
                         required
                         value={name}
                         onChange={(e) => setName(e.target.value)}
-                        placeholder="Nom du snippet"
+                        placeholder={t("ssh.side.snippetName")}
                         className="w-full px-3 py-1.5 rounded-lg bg-white/[0.04] border border-white/[0.08] text-xs text-white placeholder:text-zinc-600 outline-none focus:border-white/25 transition-colors"
                       />
                       <input
                         required
                         value={command}
                         onChange={(e) => setCommand(e.target.value)}
-                        placeholder="Commande (ex: docker ps)"
+                        placeholder={t("ssh.side.snippetCmd")}
                         className="w-full px-3 py-1.5 rounded-lg bg-white/[0.04] border border-white/[0.08] text-xs text-white placeholder:text-zinc-600 outline-none focus:border-white/25 transition-colors"
                       />
                       <p className="text-[10.5px] text-zinc-600">
-                        Variables : {"{host}"}, {"{user}"}, {"{path}"}
+                        {t("ssh.side.snippetVars")}
                       </p>
                       <div className="flex justify-end gap-1.5 pt-0.5">
                         <button
@@ -305,13 +307,13 @@ export function SshSidePanel({
                           onClick={() => setAdding(false)}
                           className="px-2.5 py-1 rounded-md text-[11px] text-zinc-400 hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer"
                         >
-                          Annuler
+                          {t("common.cancel")}
                         </button>
                         <button
                           type="submit"
                           className="px-2.5 py-1 rounded-md bg-white text-[#0f0f12] text-[11px] font-semibold hover:bg-zinc-200 transition-colors cursor-pointer"
                         >
-                          Ajouter
+                          {t("common.add")}
                         </button>
                       </div>
                     </div>
@@ -322,9 +324,9 @@ export function SshSidePanel({
               {snippets.length === 0 && !adding ? (
                 <div className="flex-1 flex flex-col items-center justify-center px-6 text-center">
                   <Code2 className="w-6 h-6 text-zinc-500 mb-2.5 stroke-[1.6]" />
-                  <p className="text-[13px] font-medium text-white">Aucun snippet</p>
+                  <p className="text-[13px] font-medium text-white">{t("ssh.side.noSnippets")}</p>
                   <p className="text-[11.5px] text-zinc-500 mt-1">
-                    Enregistre tes commandes pour les lancer en un clic.
+                    {t("ssh.side.noSnippetsDesc")}
                   </p>
                 </div>
               ) : (
@@ -365,7 +367,7 @@ export function SshSidePanel({
                         <button
                           type="button"
                           onClick={() => void onDeleteSnippet(s.id)}
-                          title="Supprimer"
+                          title={t("common.delete")}
                           className="p-1.5 rounded-md text-zinc-500 hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -393,11 +395,11 @@ export function SshSidePanel({
                   type="button"
                   disabled={!hasActiveTerminal}
                   onClick={() => setAddingTunnel((v) => !v)}
-                  title={hasActiveTerminal ? "Créer un tunnel local" : "Ouvre un terminal SSH"}
+                  title={hasActiveTerminal ? t("common.new") : t("ssh.side.openSshFirst")}
                   className="flex items-center gap-1 px-2 py-1 rounded-md hover:bg-white/[0.06] disabled:opacity-30 text-[11px] font-medium text-zinc-300 hover:text-white transition-colors cursor-pointer"
                 >
                   <Plus className="w-3 h-3" />
-                  Nouveau
+                  {t("common.new")}
                 </button>
               </div>
 
@@ -447,13 +449,13 @@ export function SshSidePanel({
                           onClick={() => setAddingTunnel(false)}
                           className="px-2.5 py-1 rounded-md text-[11px] text-zinc-400 hover:text-white hover:bg-white/[0.06] cursor-pointer"
                         >
-                          Annuler
+                          {t("common.cancel")}
                         </button>
                         <button
                           type="submit"
                           className="px-2.5 py-1 rounded-md bg-white text-[#0f0f12] text-[11px] font-semibold hover:bg-zinc-200 cursor-pointer"
                         >
-                          Ouvrir
+                          {t("common.open")}
                         </button>
                       </div>
                     </div>
@@ -464,9 +466,9 @@ export function SshSidePanel({
               {forwards.length === 0 && !addingTunnel ? (
                 <div className="flex-1 flex flex-col items-center justify-center px-6 text-center">
                   <Network className="w-6 h-6 text-zinc-500 mb-2.5 stroke-[1.6]" />
-                  <p className="text-[13px] font-medium text-white">Aucun tunnel</p>
+                  <p className="text-[13px] font-medium text-white">{t("ssh.side.noTunnels")}</p>
                   <p className="text-[11.5px] text-zinc-500 mt-1">
-                    Redirige un port distant vers localhost en un clic.
+                    {t("ssh.side.noTunnelsDesc")}
                   </p>
                 </div>
               ) : (
@@ -551,13 +553,13 @@ export function SshSidePanel({
                           onClick={() => setAddingKey(false)}
                           className="px-2.5 py-1 rounded-md text-[11px] text-zinc-400 hover:text-white hover:bg-white/[0.06] cursor-pointer"
                         >
-                          Annuler
+                          {t("common.cancel")}
                         </button>
                         <button
                           type="submit"
                           className="px-2.5 py-1 rounded-md bg-white text-[#0f0f12] text-[11px] font-semibold hover:bg-zinc-200 cursor-pointer"
                         >
-                          Générer
+                          {t("ssh.side.generate")}
                         </button>
                       </div>
                     </div>
@@ -568,9 +570,9 @@ export function SshSidePanel({
               {keys.length === 0 && !addingKey ? (
                 <div className="flex-1 flex flex-col items-center justify-center px-6 text-center">
                   <KeyRound className="w-6 h-6 text-zinc-500 mb-2.5 stroke-[1.6]" />
-                  <p className="text-[13px] font-medium text-white">Aucune clé SSH</p>
+                  <p className="text-[13px] font-medium text-white">{t("ssh.side.noKeys")}</p>
                   <p className="text-[11.5px] text-zinc-500 mt-1">
-                    Génère une clé Ed25519 et déploie-la sur ton serveur en un clic.
+                    {t("ssh.side.noKeysDesc")}
                   </p>
                 </div>
               ) : (
@@ -656,9 +658,9 @@ export function SshSidePanel({
               {auditLogs.length === 0 ? (
                 <div className="flex-1 flex flex-col items-center justify-center px-6 text-center">
                   <History className="w-6 h-6 text-zinc-500 mb-2.5 stroke-[1.6]" />
-                  <p className="text-[13px] font-medium text-white">Aucune activité</p>
+                  <p className="text-[13px] font-medium text-white">{t("ssh.side.noAudit")}</p>
                   <p className="text-[11.5px] text-zinc-500 mt-1">
-                    Les connexions et commandes apparaîtront ici.
+                    {t("ssh.side.noAuditDesc")}
                   </p>
                 </div>
               ) : (

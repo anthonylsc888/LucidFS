@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { useState } from "react";
+import { useI18n } from "../lib/i18n";
 import { formatBytes } from "./FileList";
 
 interface SyncAction {
@@ -43,6 +44,7 @@ export function SyncModal({
   onClose,
   onNotify,
 }: SyncModalProps) {
+  const { t } = useI18n();
   const [localDir, setLocalDir] = useState(defaultLocalDir);
   const [remoteDir, setRemoteDir] = useState(defaultRemoteDir);
   const [useBlake3, setUseBlake3] = useState(false);
@@ -106,10 +108,10 @@ export function SyncModal({
         }
         done++;
       }
-      onNotify(`Synchronisation lancée (${done} actions)`);
+      onNotify(t("sync.summary", { count: done }));
       onClose();
     } catch (err) {
-      onNotify(`Erreur synchro : ${String(err)}`);
+      onNotify(`${t("common.error")}: ${String(err)}`);
     } finally {
       setRunning(false);
     }
@@ -149,7 +151,7 @@ export function SyncModal({
             >
               <div className="flex items-center gap-2 text-[13px] font-semibold text-white">
                 <RefreshCw className="w-3.5 h-3.5" />
-                <span>Synchroniser les dossiers</span>
+                <span>{t("sync.title")}</span>
               </div>
               <button
                 type="button"
@@ -163,7 +165,7 @@ export function SyncModal({
             <div className="p-5 space-y-4 overflow-y-auto">
               <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-2.5">
                 <div>
-                  <label className="block text-[11px] text-zinc-500 mb-1">Dossier local</label>
+                  <label className="block text-[11px] text-zinc-500 mb-1">{t("sync.localDir")}</label>
                   <div className="flex items-center gap-1">
                     <input
                       value={localDir}
@@ -182,7 +184,7 @@ export function SyncModal({
                 </div>
                 <ArrowRight className="w-4 h-4 text-zinc-600 mb-2" />
                 <div>
-                  <label className="block text-[11px] text-zinc-500 mb-1">Dossier distant</label>
+                  <label className="block text-[11px] text-zinc-500 mb-1">{t("sync.remoteDir")}</label>
                   <input
                     value={remoteDir}
                     onChange={(e) => setRemoteDir(e.target.value)}
@@ -200,7 +202,7 @@ export function SyncModal({
                     onChange={(e) => setUseBlake3(e.target.checked)}
                     className="accent-white cursor-pointer"
                   />
-                  Comparer par checksum BLAKE3
+                  {t("sync.blake3")}
                 </label>
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input
@@ -209,7 +211,7 @@ export function SyncModal({
                     onChange={(e) => setMirrorDelete(e.target.checked)}
                     className="accent-white cursor-pointer"
                   />
-                  Supprimer les fichiers absents en local (miroir)
+                  {t("sync.mirrorDelete")}
                 </label>
               </div>
 
@@ -225,7 +227,7 @@ export function SyncModal({
                   ) : (
                     <RefreshCw className="w-3.5 h-3.5" />
                   )}
-                  Analyser les différences
+                  {scanning ? t("sync.analyzing") : t("sync.analyze")}
                 </button>
               </div>
 
@@ -234,8 +236,8 @@ export function SyncModal({
                   <div className="flex items-center justify-between text-xs text-zinc-400">
                     <span>
                       {plan.actions.length === 0
-                        ? "Les dossiers sont déjà synchronisés."
-                        : `${plan.actions.length} action${plan.actions.length > 1 ? "s" : ""} prévue${plan.actions.length > 1 ? "s" : ""}`}
+                        ? t("sync.upToDate")
+                        : t("sync.summary", { count: plan.actions.length })}
                     </span>
                     {plan.total_bytes != null && plan.total_bytes > 0 && (
                       <span className="tabular-nums">{formatBytes(plan.total_bytes)}</span>
@@ -259,10 +261,10 @@ export function SyncModal({
                             <span className="flex-1 truncate text-zinc-200">{act.rel_path}</span>
                             <span className="text-[11px] text-zinc-500 tabular-nums shrink-0">
                               {isDel
-                                ? "Supprimer"
+                                ? t("common.delete")
                                 : act.local_size != null
                                   ? formatBytes(act.local_size)
-                                  : "Envoyer"}
+                                  : t("common.upload")}
                             </span>
                           </div>
                         );
@@ -279,7 +281,7 @@ export function SyncModal({
                         className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-white text-[#0f0f12] text-xs font-semibold hover:bg-zinc-200 disabled:opacity-40 cursor-pointer"
                       >
                         <Play className="w-3.5 h-3.5" />
-                        Lancer la synchronisation
+                        {t("sync.apply", { count: plan.actions.length })}
                       </button>
                     </div>
                   )}

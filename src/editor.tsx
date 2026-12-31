@@ -39,6 +39,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import ReactDOM from "react-dom/client";
 import { FileIcon, prefetchShellIcons } from "./components/FileIcon";
 import { LucidLogo } from "./components/LucidLogo";
+import { I18nProvider, useI18n } from "./lib/i18n";
 import { disableBrowserFeatures } from "./lib/lockdown";
 import {
   applyTheme,
@@ -213,6 +214,7 @@ function EditorApp() {
     return () => window.removeEventListener("lucidfs-theme-change", onTheme);
   }, []);
   const [shellIcons, setShellIcons] = useState<Map<string, string>>(() => new Map());
+  const { t } = useI18n();
 
   const [findOpen, setFindOpen] = useState(false);
   const [replaceOpen, setReplaceOpen] = useState(false);
@@ -336,7 +338,7 @@ function EditorApp() {
     try {
       await invoke("write_remote_text", { sessionId, remotePath, content });
       setSavedContent(content);
-      flashStatus("Enregistré");
+      flashStatus(t("common.saved"));
     } catch (err) {
       flashStatus(`Erreur : ${String(err)}`);
     } finally {
@@ -346,7 +348,7 @@ function EditorApp() {
 
   const handleSaveAs = useCallback(async () => {
     if (!sessionId || loading || error) return;
-    const chosen = await save({ defaultPath: fileName, title: "Enregistrer sous…" });
+    const chosen = await save({ defaultPath: fileName, title: t("menu.saveAsTitle") });
     if (!chosen) return;
     try {
       await invoke("transfer_file", {
@@ -355,7 +357,7 @@ function EditorApp() {
         localPath: chosen,
         remotePath,
       });
-      flashStatus("Copie enregistrée");
+      flashStatus(t("common.saved"));
     } catch (err) {
       flashStatus(`Erreur : ${String(err)}`);
     }
@@ -438,7 +440,7 @@ function EditorApp() {
     let idx = lower.indexOf(q, from);
     if (idx === -1) idx = lower.indexOf(q, 0);
     if (idx === -1) {
-      flashStatus("Aucune occurrence");
+      flashStatus(t("common.none"));
       return;
     }
     view.dispatch({
@@ -452,7 +454,7 @@ function EditorApp() {
     if (!findQuery) return;
     const parts = content.split(findQuery);
     if (parts.length <= 1) {
-      flashStatus("Aucune occurrence");
+      flashStatus(t("common.none"));
       return;
     }
     pushHistory(parts.join(replaceQuery));
@@ -550,7 +552,7 @@ function EditorApp() {
           {isDirty && (
             <span
               className="w-2 h-2 rounded-full bg-amber-400 shrink-0"
-              title="Modifications non enregistrées"
+              title={t("editor.unsaved")}
             />
           )}
           <span
@@ -573,14 +575,14 @@ function EditorApp() {
           </button>
           <button
             onClick={() => void appWindow.toggleMaximize()}
-            title={isMaximized ? "Restaurer" : "Agrandir"}
+            title={isMaximized ? t("common.restore") : t("common.maximize")}
             className="w-11 h-full flex items-center justify-center text-zinc-400 hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer"
           >
             {isMaximized ? <Copy className="w-3 h-3" /> : <Square className="w-3 h-3" />}
           </button>
           <button
             onClick={requestClose}
-            title="Fermer"
+            title={t("common.close")}
             className="w-11 h-full flex items-center justify-center text-zinc-400 hover:text-white hover:bg-rose-600 transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
@@ -590,7 +592,7 @@ function EditorApp() {
 
       <div className="h-10 shrink-0 px-3 bg-[#111115] border-b border-white/[0.06] flex items-center gap-0.5 select-none">
         <ToolbarButton
-          title="Enregistrer (Ctrl+S)"
+          title={t("editor.save")}
           onClick={() => void handleSave()}
           disabled={saving || loading || Boolean(error) || !isDirty}
           active={isDirty}
@@ -598,47 +600,47 @@ function EditorApp() {
           <Save className="w-3.5 h-3.5" />
         </ToolbarButton>
         <ToolbarButton
-          title="Enregistrer sous… (Ctrl+Shift+S)"
+          title={t("editor.saveAs")}
           onClick={() => void handleSaveAs()}
           disabled={loading || Boolean(error)}
         >
           <FileDown className="w-3.5 h-3.5" />
         </ToolbarButton>
-        <ToolbarButton title="Recharger (F5)" onClick={() => void loadFile()}>
+        <ToolbarButton title={t("editor.reload")} onClick={() => void loadFile()}>
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
         </ToolbarButton>
 
         <div className="w-px h-4 bg-white/[0.07] mx-1.5" />
 
-        <ToolbarButton title="Annuler (Ctrl+Z)" onClick={handleUndo} disabled={!canUndo}>
+        <ToolbarButton title={t("editor.undo")} onClick={handleUndo} disabled={!canUndo}>
           <Undo2 className="w-3.5 h-3.5" />
         </ToolbarButton>
-        <ToolbarButton title="Refaire (Ctrl+Y)" onClick={handleRedo} disabled={!canRedo}>
+        <ToolbarButton title={t("editor.redo")} onClick={handleRedo} disabled={!canRedo}>
           <Redo2 className="w-3.5 h-3.5" />
         </ToolbarButton>
 
         <div className="w-px h-4 bg-white/[0.07] mx-1.5" />
 
-        <ToolbarButton title="Couper (Ctrl+X)" onClick={handleCut}>
+        <ToolbarButton title={t("editor.cut")} onClick={handleCut}>
           <Scissors className="w-3.5 h-3.5" />
         </ToolbarButton>
-        <ToolbarButton title="Copier (Ctrl+C)" onClick={handleCopy}>
+        <ToolbarButton title={t("editor.copy")} onClick={handleCopy}>
           <Copy className="w-3.5 h-3.5" />
         </ToolbarButton>
-        <ToolbarButton title="Coller (Ctrl+V)" onClick={() => void handlePaste()}>
+        <ToolbarButton title={t("editor.paste")} onClick={() => void handlePaste()}>
           <ClipboardPaste className="w-3.5 h-3.5" />
         </ToolbarButton>
-        <ToolbarButton title="Effacer la sélection (Suppr)" onClick={handleDeleteSelection}>
+        <ToolbarButton title={t("editor.deleteSel")} onClick={handleDeleteSelection}>
           <Trash2 className="w-3.5 h-3.5" />
         </ToolbarButton>
-        <ToolbarButton title="Tout sélectionner (Ctrl+A)" onClick={handleSelectAll}>
+        <ToolbarButton title={t("editor.selectAll")} onClick={handleSelectAll}>
           <CheckSquare className="w-3.5 h-3.5" />
         </ToolbarButton>
 
         <div className="w-px h-4 bg-white/[0.07] mx-1.5" />
 
         <ToolbarButton
-          title="Rechercher (Ctrl+F)"
+          title={t("editor.find")}
           active={findOpen && !replaceOpen}
           onClick={() => {
             setFindOpen((v) => !v || replaceOpen);
@@ -650,7 +652,7 @@ function EditorApp() {
           <Search className="w-3.5 h-3.5" />
         </ToolbarButton>
         <ToolbarButton
-          title="Remplacer (Ctrl+H)"
+          title={t("editor.replace")}
           active={replaceOpen}
           onClick={() => {
             setFindOpen(true);
@@ -662,7 +664,7 @@ function EditorApp() {
           <Replace className="w-3.5 h-3.5" />
         </ToolbarButton>
         <ToolbarButton
-          title="Aller à la ligne (Ctrl+G)"
+          title={t("editor.goto")}
           active={gotoOpen}
           onClick={() => {
             setGotoOpen((v) => !v);
@@ -680,7 +682,7 @@ function EditorApp() {
           <button
             type="button"
             onClick={() => setEncOpen((v) => !v)}
-            title="Encodage"
+            title={t("editor.encoding")}
             className="h-7 px-2 rounded-md text-[11.5px] font-medium text-zinc-400 hover:text-white hover:bg-white/[0.07] transition-colors flex items-center gap-1 cursor-pointer whitespace-nowrap"
           >
             <span>{encoding}</span>
@@ -819,7 +821,7 @@ function EditorApp() {
         {loading ? (
           <div className="h-full flex items-center justify-center gap-2 text-xs text-zinc-400">
             <Loader2 className="w-4 h-4 animate-spin text-zinc-300" />
-            <span>Chargement du fichier…</span>
+            <span>{t("common.loading")}</span>
           </div>
         ) : error ? (
           <div className="h-full flex items-center justify-center p-6 text-xs text-rose-400 text-center">
@@ -881,7 +883,7 @@ function EditorApp() {
             >
               <div className="h-11 px-4 flex items-center justify-between bg-[#111115]">
                 <span className="text-[13px] font-semibold text-white">
-                  Modifications non enregistrées
+                  {t("editor.unsavedTitle")}
                 </span>
                 <button
                   type="button"
@@ -892,8 +894,7 @@ function EditorApp() {
                 </button>
               </div>
               <div className="p-5 text-xs text-zinc-300 leading-relaxed">
-                Le fichier <span className="text-white font-medium">{fileName}</span> contient des
-                modifications non enregistrées. Que veux-tu faire ?
+                {t("editor.unsavedDesc")}
               </div>
               <div className="px-4 py-3 bg-[#111115] flex items-center justify-end gap-2">
                 <button
@@ -901,14 +902,14 @@ function EditorApp() {
                   onClick={() => setConfirmCloseOpen(false)}
                   className="px-3.5 py-2 rounded-lg text-xs font-medium text-zinc-300 hover:bg-white/[0.06] transition-colors cursor-pointer"
                 >
-                  Annuler
+                  {t("common.cancel")}
                 </button>
                 <button
                   type="button"
                   onClick={() => void appWindow.destroy()}
                   className="px-3.5 py-2 rounded-lg text-xs font-medium text-rose-300 hover:text-rose-200 hover:bg-rose-500/15 transition-colors cursor-pointer"
                 >
-                  Quitter sans enregistrer
+                  {t("editor.dontSave")}
                 </button>
                 <button
                   type="button"
@@ -920,7 +921,7 @@ function EditorApp() {
                   }}
                   className="px-4 py-2 rounded-lg text-xs font-semibold bg-white hover:bg-zinc-200 text-[#0f0f12] transition-colors cursor-pointer"
                 >
-                  Enregistrer et quitter
+                  {t("common.save")}
                 </button>
               </div>
             </motion.div>
@@ -933,6 +934,8 @@ function EditorApp() {
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    <EditorApp />
+    <I18nProvider>
+      <EditorApp />
+    </I18nProvider>
   </React.StrictMode>
 );

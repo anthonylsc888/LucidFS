@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { AnimatePresence, motion } from "framer-motion";
 import { AlertCircle, Loader2, LogIn, X } from "lucide-react";
 import React, { useEffect, useState } from "react";
+import { useI18n } from "../lib/i18n";
 
 export type ConnectPhase =
   | "idle"
@@ -31,6 +32,7 @@ export function ConnectOverlay({
   onRetry,
   onClose,
 }: ConnectOverlayProps) {
+  const { t } = useI18n();
   const [userInput, setUserInput] = useState(username);
   const [passInput, setPassInput] = useState("");
 
@@ -75,12 +77,12 @@ export function ConnectOverlay({
             <div className="h-11 px-4 flex items-center justify-between bg-[#111115]">
               <span className="text-[13px] font-semibold text-white">
                 {phase === "connecting"
-                  ? "Connexion en cours…"
+                  ? t("connect.connecting", { host, port })
                   : phase === "prompt_password"
-                    ? "Authentification requise"
+                    ? t("connect.promptPassword", { user: userInput || username, host })
                     : phase === "auth_failed"
-                      ? "Échec d'authentification"
-                      : "Erreur de connexion"}
+                      ? t("connect.authFailed")
+                      : t("connect.errorTitle")}
               </span>
               <button
                 type="button"
@@ -108,7 +110,7 @@ export function ConnectOverlay({
                     {host}:{port}
                   </div>
                   <div className="text-xs text-zinc-400 truncate">
-                    Utilisateur : <span className="text-zinc-200">{userInput || username}</span>
+                    {t("login.username")}: <span className="text-zinc-200">{userInput || username}</span>
                   </div>
                 </div>
               </div>
@@ -119,7 +121,7 @@ export function ConnectOverlay({
                     <div className="h-full w-full shimmer rounded-full" />
                   </div>
                   <p className="text-xs text-zinc-500">
-                    Négociation SSH et vérification de l&apos;identité de l&apos;hôte…
+                    {t("connect.connecting", { host, port })}
                   </p>
                 </div>
               )}
@@ -134,7 +136,7 @@ export function ConnectOverlay({
                 <div className="space-y-3 pt-1">
                   <div>
                     <label className="block text-xs text-zinc-400 mb-1.5">
-                      Nom d&apos;utilisateur
+                      {t("login.username")}
                     </label>
                     <input
                       required
@@ -145,7 +147,7 @@ export function ConnectOverlay({
                   </div>
                   <div>
                     <label className="block text-xs text-zinc-400 mb-1.5">
-                      Mot de passe
+                      {t("login.password")}
                     </label>
                     <input
                       autoFocus
@@ -153,7 +155,7 @@ export function ConnectOverlay({
                       type="password"
                       value={passInput}
                       onChange={(e) => setPassInput(e.target.value)}
-                      placeholder="Entrez le mot de passe"
+                      placeholder={t("connect.passwordPlaceholder")}
                       className="w-full px-3 py-2 rounded-xl bg-white/[0.04] border border-white/10 text-sm text-white outline-none focus:border-indigo-400"
                     />
                   </div>
@@ -167,7 +169,7 @@ export function ConnectOverlay({
                 onClick={onClose}
                 className="px-4 py-2 rounded-lg text-xs font-medium text-zinc-300 hover:bg-white/[0.06] transition-colors cursor-pointer"
               >
-                {phase === "connecting" ? "Annuler" : "Fermer"}
+                {phase === "connecting" ? t("common.cancel") : t("common.close")}
               </button>
 
               {needsAuth && (
@@ -176,7 +178,7 @@ export function ConnectOverlay({
                   className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-white hover:bg-zinc-200 text-[#0f0f12] transition-colors cursor-pointer"
                 >
                   <LogIn className="w-3.5 h-3.5" />
-                  <span>Réessayer</span>
+                  <span>{t("common.retry")}</span>
                 </button>
               )}
 
@@ -187,7 +189,7 @@ export function ConnectOverlay({
                   className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-white hover:bg-zinc-200 text-[#0f0f12] transition-colors cursor-pointer"
                 >
                   <LogIn className="w-3.5 h-3.5" />
-                  <span>Réessayer</span>
+                  <span>{t("common.retry")}</span>
                 </button>
               )}
             </div>

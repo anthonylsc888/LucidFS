@@ -8,6 +8,7 @@ import {
   X,
   XCircle,
 } from "lucide-react";
+import { useI18n } from "../lib/i18n";
 import { formatBytes } from "./FileList";
 
 export interface LiveTransfer {
@@ -56,6 +57,7 @@ export function TransferQueue({
   onCancel,
   onClearFinished,
 }: TransferQueueProps) {
+  const { t } = useI18n();
   if (items.length === 0) return null;
 
   const active = items.filter((t) => t.status === "running");
@@ -77,12 +79,12 @@ export function TransferQueue({
             }`}
           />
           <span className="font-medium text-zinc-200">
-            Transferts
+            {t("queue.title")}
           </span>
           <span className="text-zinc-500 tabular-nums">
             {active.length > 0
-              ? `${active.length} actif${active.length > 1 ? "s" : ""} · ${formatSpeed(totalSpeed)}`
-              : `${items.length} terminé${items.length > 1 ? "s" : ""}`}
+              ? `${t("queue.active", { count: active.length })} · ${formatSpeed(totalSpeed)}`
+              : `${items.length} ${t("queue.done").toLowerCase()}`}
           </span>
         </div>
 
@@ -95,7 +97,7 @@ export function TransferQueue({
             className="flex items-center gap-1 px-2 py-0.5 rounded text-[11px] text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.06] transition-colors"
           >
             <Trash2 className="w-3 h-3" />
-            Effacer
+            {t("common.clear")}
           </span>
         )}
       </button>
@@ -111,21 +113,21 @@ export function TransferQueue({
           >
             <div className="max-h-44 overflow-y-auto px-4 pb-2.5 space-y-1.5">
               <AnimatePresence initial={false}>
-                {items.map((t) => {
+                {items.map((item) => {
                   const pct =
-                    t.status === "done"
+                    item.status === "done"
                       ? 100
-                      : t.total > 0
-                        ? Math.min(99, Math.round((t.transferred / t.total) * 100))
+                      : item.total > 0
+                        ? Math.min(99, Math.round((item.transferred / item.total) * 100))
                         : 0;
                   const eta =
-                    t.status === "running"
-                      ? formatEta(t.transferred, t.total, t.bytes_per_sec)
+                    item.status === "running"
+                      ? formatEta(item.transferred, item.total, item.bytes_per_sec)
                       : "";
 
                   return (
                     <motion.div
-                      key={t.id}
+                      key={item.id}
                       layout
                       initial={{ opacity: 0, y: 6 }}
                       animate={{ opacity: 1, y: 0 }}
@@ -134,40 +136,40 @@ export function TransferQueue({
                       className="rounded-lg bg-white/[0.03] px-3 py-2 space-y-1.5"
                     >
                       <div className="flex items-center gap-2 text-xs">
-                        {t.status === "done" ? (
+                        {item.status === "done" ? (
                           <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                        ) : t.status === "error" || t.status === "cancelled" ? (
+                        ) : item.status === "error" || item.status === "cancelled" ? (
                           <XCircle className="w-3.5 h-3.5 text-rose-400 shrink-0" />
-                        ) : t.direction === "upload" ? (
+                        ) : item.direction === "upload" ? (
                           <ArrowUp className="w-3.5 h-3.5 text-sky-400 shrink-0" />
                         ) : (
                           <ArrowDown className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                         )}
 
                         <span className="text-zinc-200 truncate flex-1">
-                          {t.name}
-                          {t.files_total != null && t.files_total > 0 && (
+                          {item.name}
+                          {item.files_total != null && item.files_total > 0 && (
                             <span className="ml-2 text-[11px] text-zinc-500 tabular-nums">
-                              {t.files_done ?? 0}/{t.files_total} fichiers
+                              {item.files_done ?? 0}/{item.files_total}
                             </span>
                           )}
                         </span>
 
                         <span className="text-[11px] text-zinc-500 tabular-nums shrink-0">
-                          {t.status === "running"
-                            ? `${formatSpeed(t.bytes_per_sec)}${eta ? ` · ${eta}` : ""}`
-                            : t.status === "done"
-                              ? formatBytes(t.transferred)
-                              : t.status === "cancelled"
-                                ? "Annulé"
-                                : t.error ?? "Erreur"}
+                          {item.status === "running"
+                            ? `${formatSpeed(item.bytes_per_sec)}${eta ? ` · ${eta}` : ""}`
+                            : item.status === "done"
+                              ? formatBytes(item.transferred)
+                              : item.status === "cancelled"
+                                ? t("queue.cancelled")
+                                : item.error ?? t("queue.error")}
                         </span>
 
-                        {t.status === "running" && (
+                        {item.status === "running" && (
                           <button
                             type="button"
-                            onClick={() => onCancel(t.id)}
-                            title="Annuler"
+                            onClick={() => onCancel(item.id)}
+                            title={t("common.cancel")}
                             className="p-0.5 rounded text-zinc-500 hover:text-white hover:bg-white/[0.08] cursor-pointer"
                           >
                             <X className="w-3 h-3" />
@@ -181,9 +183,9 @@ export function TransferQueue({
                           animate={{ width: `${pct}%` }}
                           transition={{ duration: 0.12, ease: "linear" }}
                           className={`h-full rounded-full ${
-                            t.status === "done"
+                            item.status === "done"
                               ? "bg-emerald-400"
-                              : t.status === "error" || t.status === "cancelled"
+                              : item.status === "error" || item.status === "cancelled"
                                 ? "bg-rose-400"
                                 : "bg-white/85"
                           }`}

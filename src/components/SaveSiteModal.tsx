@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { AnimatePresence, motion } from "framer-motion";
 import { Save, X } from "lucide-react";
 import React, { useEffect, useState } from "react";
+import { useI18n } from "../lib/i18n";
 
 interface SaveSiteModalProps {
   open: boolean;
@@ -18,6 +19,7 @@ export function SaveSiteModal({
   onClose,
   onConfirm,
 }: SaveSiteModalProps) {
+  const { t } = useI18n();
   const [name, setName] = useState(defaultName);
   const [savePassword, setSavePassword] = useState(initialSavePassword);
   const [saving, setSaving] = useState(false);
@@ -67,7 +69,7 @@ export function SaveSiteModal({
           >
             <div className="h-11 px-4 flex items-center justify-between bg-[#111115]">
               <span className="text-[13px] font-semibold text-white">
-                Enregistrer le site
+                {t("login.saveSite.title")}
               </span>
               <button
                 type="button"
@@ -81,7 +83,7 @@ export function SaveSiteModal({
             <div className="p-5 space-y-4">
               <div>
                 <label className="block text-xs text-zinc-400 mb-1.5">
-                  Nom du site
+                  {t("login.saveSite.name")}
                 </label>
                 <input
                   autoFocus
@@ -101,11 +103,7 @@ export function SaveSiteModal({
                   className="mt-0.5 w-3.5 h-3.5 rounded accent-white cursor-pointer"
                 />
                 <span>
-                  Enregistrer le mot de passe{" "}
-                  <span className="text-zinc-500">(déconseillé)</span>
-                  <span className="block text-[11px] text-zinc-500 mt-0.5">
-                    Chiffré localement dans le coffre sécurisé.
-                  </span>
+                  {t("login.saveSite.includePassword")}
                 </span>
               </label>
             </div>
@@ -116,7 +114,7 @@ export function SaveSiteModal({
                 onClick={onClose}
                 className="px-4 py-2 rounded-lg text-xs font-medium text-zinc-300 hover:bg-white/[0.06] transition-colors cursor-pointer"
               >
-                Annuler
+                {t("common.cancel")}
               </button>
               <button
                 type="submit"
@@ -124,7 +122,7 @@ export function SaveSiteModal({
                 className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-white hover:bg-zinc-200 text-[#0f0f12] disabled:opacity-40 transition-colors cursor-pointer"
               >
                 <Save className="w-3.5 h-3.5" />
-                <span>{saving ? "Enregistrement…" : "Enregistrer"}</span>
+                <span>{saving ? t("common.loading") : t("common.save")}</span>
               </button>
             </div>
           </motion.form>

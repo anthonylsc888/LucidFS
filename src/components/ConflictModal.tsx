@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { AnimatePresence, motion } from "framer-motion";
 import { AlertTriangle, X } from "lucide-react";
 import { useState } from "react";
+import { useI18n } from "../lib/i18n";
 import { formatBytes } from "./FileList";
 
 export type ConflictAction = "overwrite" | "skip" | "rename" | "newer";
@@ -20,6 +21,7 @@ interface ConflictModalProps {
 }
 
 export function ConflictModal({ conflict, onResolve, onCancel }: ConflictModalProps) {
+  const { t } = useI18n();
   const [applyAll, setApplyAll] = useState(false);
 
   const handleBackdrop = () => {
@@ -50,7 +52,7 @@ export function ConflictModal({ conflict, onResolve, onCancel }: ConflictModalPr
             <div className="h-11 px-4 flex items-center justify-between bg-[#111115]">
               <div className="flex items-center gap-2">
                 <AlertTriangle className="w-4 h-4 text-amber-400" />
-                <span className="text-[13px] font-semibold text-white">Fichier déjà existant</span>
+                <span className="text-[13px] font-semibold text-white">{t("conflict.title")}</span>
               </div>
               <button
                 type="button"
@@ -64,11 +66,11 @@ export function ConflictModal({ conflict, onResolve, onCancel }: ConflictModalPr
             <div className="p-5 space-y-4">
               <div className="space-y-1">
                 <p className="text-xs text-zinc-300">
-                  <span className="font-semibold text-white">{conflict.fileName}</span> existe déjà à destination.
+                  <span className="font-semibold text-white">{conflict.fileName}</span> — {t("conflict.exists")}
                 </p>
                 <div className="flex items-center gap-4 text-[11px] text-zinc-500 pt-1 tabular-nums">
-                  <span>Source : {formatBytes(conflict.sourceSize)}</span>
-                  <span>Destination : {formatBytes(conflict.destSize)}</span>
+                  <span>{t("conflict.source")}: {formatBytes(conflict.sourceSize)}</span>
+                  <span>{t("conflict.destination")}: {formatBytes(conflict.destSize)}</span>
                 </div>
               </div>
 
@@ -79,7 +81,7 @@ export function ConflictModal({ conflict, onResolve, onCancel }: ConflictModalPr
                   onChange={(e) => setApplyAll(e.target.checked)}
                   className="rounded border-white/20 bg-white/[0.05] accent-white cursor-pointer"
                 />
-                Appliquer à tous les conflits suivants
+                {t("conflict.applyAll")}
               </label>
 
               <div className="grid grid-cols-2 gap-2 pt-1">
@@ -88,28 +90,28 @@ export function ConflictModal({ conflict, onResolve, onCancel }: ConflictModalPr
                   onClick={() => onResolve("overwrite", applyAll)}
                   className="px-3 py-2 rounded-xl bg-white text-[#0f0f12] text-xs font-semibold hover:bg-zinc-200 transition-colors cursor-pointer"
                 >
-                  Écraser
+                  {t("conflict.overwrite")}
                 </button>
                 <button
                   type="button"
                   onClick={() => onResolve("newer", applyAll)}
                   className="px-3 py-2 rounded-xl bg-white/[0.08] text-zinc-100 text-xs font-medium hover:bg-white/[0.14] transition-colors cursor-pointer"
                 >
-                  Si plus récent
+                  {t("conflict.newer")}
                 </button>
                 <button
                   type="button"
                   onClick={() => onResolve("rename", applyAll)}
                   className="px-3 py-2 rounded-xl bg-white/[0.06] text-zinc-200 text-xs font-medium hover:bg-white/[0.12] transition-colors cursor-pointer"
                 >
-                  Renommer
+                  {t("conflict.rename")}
                 </button>
                 <button
                   type="button"
                   onClick={() => onResolve("skip", applyAll)}
                   className="px-3 py-2 rounded-xl bg-transparent border border-white/[0.08] text-zinc-400 text-xs font-medium hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer"
                 >
-                  Ignorer
+                  {t("conflict.skip")}
                 </button>
               </div>
             </div>

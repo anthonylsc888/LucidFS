@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { CornerDownLeft, Search } from "lucide-react";
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useI18n } from "../lib/i18n";
 
 export interface PaletteAction {
   id: string;
@@ -18,6 +19,7 @@ interface CommandPaletteProps {
 }
 
 export function CommandPalette({ open, actions, onClose }: CommandPaletteProps) {
+  const { t } = useI18n();
   const [query, setQuery] = useState("");
   const [activeIdx, setActiveIdx] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -82,7 +84,7 @@ export function CommandPalette({ open, actions, onClose }: CommandPaletteProps) 
                     onClose();
                   }
                 }}
-                placeholder="Lancer une action ou ouvrir une session..."
+                placeholder={t("palette.placeholder")}
                 className="flex-1 bg-transparent text-sm text-white placeholder:text-zinc-500 outline-none"
               />
             </div>
@@ -90,7 +92,7 @@ export function CommandPalette({ open, actions, onClose }: CommandPaletteProps) 
             <div className="max-h-80 overflow-y-auto p-2 space-y-1">
               {results.length === 0 ? (
                 <p className="text-center text-xs text-zinc-500 py-8">
-                  Aucune commande correspondante.
+                  {t("palette.empty")}
                 </p>
               ) : (
                 results.map((action, idx) => {

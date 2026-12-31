@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { AnimatePresence, motion } from "framer-motion";
 import { Edit3, Loader2, X } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useI18n } from "../lib/i18n";
 import { FileIcon } from "./FileIcon";
 import type { PreparedEntry } from "./FileList";
 
@@ -20,6 +21,7 @@ export function QuickLookModal({
   onClose,
   onOpenEditor,
 }: QuickLookModalProps) {
+  const { t } = useI18n();
   const [loading, setLoading] = useState(false);
   const [content, setContent] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -116,7 +118,7 @@ export function QuickLookModal({
                   className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white/[0.08] hover:bg-white/[0.14] text-xs text-white cursor-pointer"
                 >
                   <Edit3 className="w-3 h-3" />
-                  Éditer
+                  {t("common.edit")}
                 </button>
                 <button
                   type="button"
@@ -132,11 +134,11 @@ export function QuickLookModal({
               {loading ? (
                 <div className="h-full flex items-center justify-center gap-2 text-xs text-zinc-400">
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  Chargement de l&apos;aperçu…
+                  {t("common.loading")}
                 </div>
               ) : error ? (
                 <div className="h-full flex items-center justify-center text-xs text-zinc-500 text-center px-6">
-                  Aperçu non disponible : {error}
+                  {t("quicklook.binary")} ({error})
                 </div>
               ) : (
                 <pre className="text-[12px] leading-relaxed text-zinc-200 whitespace-pre-wrap break-words font-mono select-text">

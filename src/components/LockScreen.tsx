@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { motion } from "framer-motion";
 import { Loader2, Lock } from "lucide-react";
 import { useState } from "react";
+import { useI18n } from "../lib/i18n";
 import { LucidLogo } from "./LucidLogo";
 
 interface LockScreenProps {
@@ -9,6 +10,7 @@ interface LockScreenProps {
 }
 
 export function LockScreen({ onUnlocked }: LockScreenProps) {
+  const { t } = useI18n();
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -23,7 +25,7 @@ export function LockScreen({ onUnlocked }: LockScreenProps) {
       setPassword("");
       onUnlocked();
     } catch {
-      setError("Mot de passe maître incorrect.");
+      setError(t("lock.wrongPassword"));
     } finally {
       setBusy(false);
     }
@@ -42,9 +44,9 @@ export function LockScreen({ onUnlocked }: LockScreenProps) {
       >
         <LucidLogo className="w-12 h-12 mb-1" />
         <div>
-          <h1 className="text-base font-semibold text-white">LucidFS verrouillé</h1>
+          <h1 className="text-base font-semibold text-white">{t("lock.title")}</h1>
           <p className="text-xs text-zinc-500 mt-1">
-            Saisis ton mot de passe maître pour déverrouiller le coffre-fort.
+            {t("lock.subtitle")}
           </p>
         </div>
 
@@ -53,7 +55,7 @@ export function LockScreen({ onUnlocked }: LockScreenProps) {
           autoFocus
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          placeholder="Mot de passe maître"
+          placeholder={t("lock.placeholder")}
           className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.05] border border-white/[0.1] text-sm text-white placeholder:text-zinc-600 outline-none focus:border-white/25 text-center"
         />
 
@@ -65,7 +67,7 @@ export function LockScreen({ onUnlocked }: LockScreenProps) {
           className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-white text-[#0f0f12] text-xs font-semibold hover:bg-zinc-200 disabled:opacity-40 transition-colors cursor-pointer"
         >
           {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Lock className="w-3.5 h-3.5" />}
-          Déverrouiller
+          {t("lock.submit")}
         </button>
       </form>
     </motion.div>

@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { AnimatePresence, motion } from "framer-motion";
 import { X } from "lucide-react";
 import React, { useEffect, useState } from "react";
+import { useI18n } from "../lib/i18n";
 
 interface PromptModalProps {
   open: boolean;
@@ -24,6 +25,7 @@ export function PromptModal({
   onClose,
   onConfirm,
 }: PromptModalProps) {
+  const { t } = useI18n();
   const [value, setValue] = useState(initialValue);
   const [submitting, setSubmitting] = useState(false);
 
@@ -97,14 +99,14 @@ export function PromptModal({
                 onClick={onClose}
                 className="px-4 py-2 rounded-lg text-xs font-medium text-zinc-300 hover:bg-white/[0.06] transition-colors cursor-pointer"
               >
-                Annuler
+                {t("common.cancel")}
               </button>
               <button
                 type="submit"
                 disabled={submitting || !value.trim()}
                 className="px-4 py-2 rounded-lg text-xs font-semibold bg-white hover:bg-zinc-200 text-[#0f0f12] disabled:opacity-40 transition-colors cursor-pointer"
               >
-                {submitting ? "En cours…" : confirmLabel}
+                {submitting ? t("common.loading") : confirmLabel}
               </button>
             </div>
           </motion.form>

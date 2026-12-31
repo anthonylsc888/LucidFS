@@ -3,6 +3,7 @@ import { AnimatePresence, motion, useMotionValue, useSpring } from "framer-motio
 import { Loader2 } from "lucide-react";
 import { RotateCcw } from "lucide-react";
 import React, { useMemo, useRef, useState } from "react";
+import { useI18n } from "../lib/i18n";
 import { ContextMenu, type ContextMenuState } from "./ContextMenu";
 import { FileIcon } from "./FileIcon";
 
@@ -195,6 +196,7 @@ export const FileList = React.memo(function FileList({
   onContextMenu,
   onEmptyContextMenu,
 }: FileListProps) {
+  const { t } = useI18n();
   const [sortBy, setSortBy] = useState<"name" | "size" | "type" | "modified">("name");
   const [sortAsc, setSortAsc] = useState(true);
   const [colWidths, setColWidths] = useState<ColumnWidths>(loadColumnWidths);
@@ -311,7 +313,7 @@ export const FileList = React.memo(function FileList({
     items: [
       {
         id: "col-size",
-        label: "Taille",
+        label: t("files.col.size"),
         checked: cols.size,
         keepOpen: true,
         onSelect: () => {
@@ -322,7 +324,7 @@ export const FileList = React.memo(function FileList({
       },
       {
         id: "col-type",
-        label: "Type",
+        label: t("files.col.type"),
         checked: cols.type,
         keepOpen: true,
         onSelect: () => {
@@ -333,7 +335,7 @@ export const FileList = React.memo(function FileList({
       },
       {
         id: "col-modified",
-        label: "Modifié",
+        label: t("files.col.modified"),
         checked: cols.modified,
         keepOpen: true,
         onSelect: () => {
@@ -344,7 +346,7 @@ export const FileList = React.memo(function FileList({
       },
       {
         id: "col-perms",
-        label: "Droits",
+        label: t("files.col.rights"),
         checked: cols.perms,
         keepOpen: true,
         onSelect: () => {
@@ -356,7 +358,7 @@ export const FileList = React.memo(function FileList({
       { type: "separator" },
       {
         id: "col-reset",
-        label: "Rétablir par défaut",
+        label: t("common.restore"),
         icon: <RotateCcw className="w-3.5 h-3.5 text-zinc-400" />,
         onSelect: resetColumns,
       },
@@ -466,10 +468,10 @@ export const FileList = React.memo(function FileList({
       >
         {(
           [
-            ["name", "Nom", "text-left pr-3", null, true],
-            ["size", "Taille", "text-right px-3", "size", visibleCols.size],
-            ["type", "Type", "text-left px-3", "type", visibleCols.type],
-            ["modified", "Modifié", "text-left px-3", "modified", visibleCols.modified],
+            ["name", t("files.col.name"), "text-left pr-3", null, true],
+            ["size", t("files.col.size"), "text-right px-3", "size", visibleCols.size],
+            ["type", t("files.col.type"), "text-left px-3", "type", visibleCols.type],
+            ["modified", t("files.col.modified"), "text-left px-3", "modified", visibleCols.modified],
           ] as const
         )
           .filter(([, , , , show]) => show)
@@ -527,7 +529,7 @@ export const FileList = React.memo(function FileList({
             >
               <span className="w-px h-3.5 bg-transparent group-hover/header:bg-white/15 group-hover:bg-white/45 group-active:bg-white/60 transition-colors duration-150" />
             </div>
-            <span className="pl-3 text-right">Droits</span>
+            <span className="pl-3 text-right">{t("files.col.rights")}</span>
           </div>
         )}
       </div>
@@ -764,7 +766,7 @@ export const FileList = React.memo(function FileList({
             />
             <span className="max-w-[200px] truncate">{draggingEntry.name}</span>
             {dropTargetPath && (
-              <span className="text-[10.5px] text-emerald-400 pl-1">→ Déplacer</span>
+              <span className="text-[10.5px] text-emerald-400 pl-1">→ {t("common.move")}</span>
             )}
           </motion.div>
         )}
