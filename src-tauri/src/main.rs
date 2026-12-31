@@ -3265,6 +3265,27 @@ fn open_external_url(url: String) -> Result<(), String> {
     Ok(())
 }
 
+fn is_newer_version(latest: &str, current: &str) -> bool {
+    let parse = |v: &str| -> Vec<u64> {
+        v.trim()
+            .trim_start_matches('v')
+            .split(|c: char| !c.is_ascii_digit())
+            .filter(|s| !s.is_empty())
+            .filter_map(|s| s.parse::<u64>().ok())
+            .collect()
+    };
+    let l = parse(latest);
+    let c = parse(current);
+    for i in 0..l.len().max(c.len()) {
+        let lv = l.get(i).copied().unwrap_or(0);
+        let cv = c.get(i).copied().unwrap_or(0);
+        if lv != cv {
+            return lv > cv;
+        }
+    }
+    false
+}
+
 #[tauri::command]
 async fn check_for_updates(feed_url: String) -> Result<UpdateCheckResult, String> {
     let current = env!("CARGO_PKG_VERSION").to_string();
@@ -3319,7 +3340,10 @@ async fn check_for_updates(feed_url: String) -> Result<UpdateCheckResult, String
         }
     }
 
-    let update_available = tag.as_deref().map(|t| t != current).unwrap_or(false);
+    let update_available = tag
+        .as_deref()
+        .map(|t| is_newer_version(t, &current))
+        .unwrap_or(false);
     Ok(UpdateCheckResult {
         current_version: current,
         latest_version: tag,

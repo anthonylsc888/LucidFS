@@ -149,7 +149,10 @@ export function UpdateModal({ open, info, onClose, onNotify }: UpdateModalProps)
 
               {info.notes && (
                 <div className="rounded-xl bg-white/[0.03] border border-white/[0.06] px-3.5 py-3 text-xs text-zinc-300 leading-relaxed whitespace-pre-wrap max-h-40 overflow-y-auto">
-                  {info.notes}
+                  {info.notes
+                    .replace(/\*\*(.*?)\*\*/g, "$1")
+                    .replace(/`([^`]+)`/g, "$1")
+                    .replace(/^#{1,3}\s+/gm, "")}
                 </div>
               )}
 
