@@ -415,6 +415,11 @@ export const en = {
   "installer.doneTitle": "LucidFS is installed",
   "installer.errorTitle": "Installation error",
   "installer.launch": "Launch LucidFS",
+  "installer.updateTitle": "Update LucidFS",
+  "installer.updateBtn": "Update",
+  "installer.updating": "Updating…",
+  "installer.updateDoneTitle": "LucidFS is updated",
+  "installer.updateErrorTitle": "Update error",
 
   "theme.graphite.name": "Graphite",
   "theme.graphite.subtitle": "Default dark",

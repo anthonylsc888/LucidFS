@@ -8,6 +8,7 @@ use tauri::Emitter;
 struct InstallerInfo {
     default_dir: String,
     version: String,
+    is_update: bool,
 }
 
 #[derive(Clone, Serialize)]
@@ -98,9 +99,13 @@ fn register_uninstall(install_dir: &Path, exe_path: &Path, version: &str) {
 
 #[tauri::command]
 fn get_installer_info() -> InstallerInfo {
+    let default_dir = default_install_dir();
+    let has_arg = std::env::args().any(|a| a == "--update");
+    let already_installed = PathBuf::from(&default_dir).join("LucidFS.exe").exists();
     InstallerInfo {
-        default_dir: default_install_dir(),
+        default_dir,
         version: env!("CARGO_PKG_VERSION").to_string(),
+        is_update: has_arg || already_installed,
     }
 }
 

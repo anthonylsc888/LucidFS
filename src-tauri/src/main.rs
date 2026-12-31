@@ -3421,7 +3421,7 @@ async fn download_and_install_update(
 
     #[cfg(windows)]
     {
-        let _ = std::process::Command::new(&dest).spawn();
+        let _ = std::process::Command::new(&dest).arg("--update").spawn();
     }
     app.exit(0);
     Ok(())

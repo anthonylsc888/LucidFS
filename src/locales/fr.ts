@@ -417,6 +417,11 @@ export const fr: Translations = {
   "installer.doneTitle": "LucidFS est installé",
   "installer.errorTitle": "Erreur d'installation",
   "installer.launch": "Lancer LucidFS",
+  "installer.updateTitle": "Mettre à jour LucidFS",
+  "installer.updateBtn": "Mettre à jour",
+  "installer.updating": "Mise à jour en cours…",
+  "installer.updateDoneTitle": "LucidFS est à jour",
+  "installer.updateErrorTitle": "Erreur de mise à jour",
 
   "theme.graphite.name": "Graphite",
   "theme.graphite.subtitle": "Sombre par défaut",

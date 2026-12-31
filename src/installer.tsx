@@ -24,13 +24,17 @@ function InstallerApp() {
   const [progress, setProgress] = useState(0);
   const [stepLabel, setStepLabel] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [version, setVersion] = useState("0.1.0");
+  const [version, setVersion] = useState("0.1.1");
+  const [isUpdate, setIsUpdate] = useState(false);
 
   useEffect(() => {
-    void invoke<{ default_dir: string; version: string }>("get_installer_info")
+    void invoke<{ default_dir: string; version: string; is_update?: boolean }>(
+      "get_installer_info"
+    )
       .then((info) => {
         setInstallDir(info.default_dir);
         setVersion(info.version);
+        setIsUpdate(Boolean(info.is_update));
       })
       .catch(() => {});
 
@@ -131,7 +135,7 @@ function InstallerApp() {
                 <LucidLogo className="w-12 h-12 shrink-0" />
                 <div>
                   <h1 className="text-lg font-semibold text-white tracking-tight">
-                    {t("installer.title")}
+                    {isUpdate ? t("installer.updateTitle") : t("installer.title")}
                   </h1>
                   <p className="text-xs text-zinc-500 mt-0.5">
                     {t("installer.subtitle")}
@@ -196,7 +200,7 @@ function InstallerApp() {
                   onClick={() => void handleInstall()}
                   className="px-5 py-2 rounded-lg bg-white hover:bg-zinc-200 text-[#0f0f12] text-xs font-semibold transition-colors cursor-pointer"
                 >
-                  {t("installer.install")}
+                  {isUpdate ? t("installer.updateBtn") : t("installer.install")}
                 </button>
               </div>
             </motion.div>
@@ -214,7 +218,7 @@ function InstallerApp() {
               <LucidLogo className="w-12 h-12" />
               <div className="space-y-1">
                 <h2 className="text-base font-semibold text-white">
-                  {t("installer.installing")}
+                  {isUpdate ? t("installer.updating") : t("installer.installing")}
                 </h2>
                 <p className="text-xs text-zinc-500 flex items-center justify-center gap-1.5">
                   <Loader2 className="w-3 h-3 animate-spin" />
@@ -248,7 +252,7 @@ function InstallerApp() {
               <Check className="w-9 h-9 text-emerald-400 stroke-[2]" />
               <div>
                 <h2 className="text-base font-semibold text-white">
-                  {t("installer.doneTitle")}
+                  {isUpdate ? t("installer.updateDoneTitle") : t("installer.doneTitle")}
                 </h2>
                 <p className="text-xs text-zinc-500 mt-1 max-w-xs break-all">
                   {installDir}
@@ -283,7 +287,7 @@ function InstallerApp() {
             >
               <X className="w-9 h-9 text-rose-400 stroke-[2]" />
               <h2 className="text-base font-semibold text-rose-400">
-                {t("installer.errorTitle")}
+                {isUpdate ? t("installer.updateErrorTitle") : t("installer.errorTitle")}
               </h2>
               <p className="text-xs text-zinc-400 max-w-sm break-words">{error}</p>
               <button
