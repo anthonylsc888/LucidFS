@@ -1,9 +1,15 @@
 import { emit, listen } from "@tauri-apps/api/event";
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { de } from "../locales/de";
 import { en, type TranslationKey, type Translations } from "../locales/en";
+import { es } from "../locales/es";
 import { fr } from "../locales/fr";
+import { it } from "../locales/it";
+import { ja } from "../locales/ja";
+import { pt } from "../locales/pt";
+import { zh } from "../locales/zh";
 
-export type LocaleId = "en" | "fr";
+export type LocaleId = "en" | "fr" | "es" | "de" | "pt" | "it" | "ja" | "zh";
 
 export interface LocaleOption {
   id: LocaleId;
@@ -13,16 +19,33 @@ export interface LocaleOption {
 export const LOCALES: LocaleOption[] = [
   { id: "en", label: "English" },
   { id: "fr", label: "Français" },
+  { id: "es", label: "Español" },
+  { id: "de", label: "Deutsch" },
+  { id: "pt", label: "Português" },
+  { id: "it", label: "Italiano" },
+  { id: "ja", label: "日本語" },
+  { id: "zh", label: "简体中文" },
 ];
 
-const DICTIONARIES: Record<LocaleId, Translations> = { en, fr };
+const DICTIONARIES: Record<LocaleId, Translations> = {
+  en,
+  fr,
+  es,
+  de,
+  pt,
+  it,
+  ja,
+  zh,
+};
+
+const VALID_LOCALES = new Set<LocaleId>(["en", "fr", "es", "de", "pt", "it", "ja", "zh"]);
 const STORAGE_KEY = "lucidfs.locale";
 const EVENT_NAME = "lucidfs-locale-updated";
 
 export function getStoredLocale(): LocaleId {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (raw === "fr" || raw === "en") return raw;
+    const raw = window.localStorage.getItem(STORAGE_KEY) as LocaleId | null;
+    if (raw && VALID_LOCALES.has(raw)) return raw;
   } catch {}
   return "en";
 }
@@ -87,7 +110,7 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
     if (typeof window === "undefined" || !("__TAURI_INTERNALS__" in window)) return;
     let unlisten: (() => void) | undefined;
     void listen<LocaleId>(EVENT_NAME, (ev) => {
-      if (ev.payload === "en" || ev.payload === "fr") {
+      if (VALID_LOCALES.has(ev.payload)) {
         activeLocale = ev.payload;
         setLocaleState(ev.payload);
       }

@@ -78,6 +78,120 @@ impl SftpBackend {
             .as_deref()
             .ok_or_else(|| BackendError::Unsupported("Sous-système SFTP non ouvert (session SSH seule)".into()))
     }
+    pub async fn connect_via_bastion(
+        profile: &ServerProfile,
+        bastion: &ServerProfile,
+        known_hosts: Arc<Mutex<KnownHostsStore>>,
+    ) -> Result<Self, BackendError> {
+        let jump = Self::connect(bastion, known_hosts.clone()).await?;
+        let channel = jump
+            .open_direct_tcpip(&profile.host, profile.port as u32, "127.0.0.1", 0)
+            .await?;
+        let stream = channel.into_stream();
+
+        let config = Arc::new(client::Config {
+            keepalive_interval: Some(Duration::from_secs(15)),
+            keepalive_max: 3,
+            window_size: 8 * 1024 * 1024,
+            ..Default::default()
+        });
+
+        let last_key = Arc::new(Mutex::new(None));
+        let handler = ClientHandler {
+            host: profile.host.clone(),
+            port: profile.port,
+            policy: profile.known_hosts_policy,
+            known_hosts,
+            last_host_key: last_key.clone(),
+        };
+
+        let mut session = match client::connect_stream(config, stream, handler).await {
+            Ok(s) => s,
+            Err(e) => {
+                if let Some((status, raw_b64)) = last_key.lock().await.take() {
+                    match status {
+                        HostKeyStatus::Unknown {
+                            host_key_id,
+                            fingerprint_sha256,
+                            algorithm,
+                        } => {
+                            return Err(BackendError::HostKeyRejected(format!(
+                                "UNKNOWN_HOST_KEY|{host_key_id}|{algorithm}|{fingerprint_sha256}|{raw_b64}"
+                            )));
+                        }
+                        HostKeyStatus::Mismatch {
+                            host_key_id,
+                            expected_fingerprint,
+                            presented_fingerprint,
+                            algorithm,
+                        } => {
+                            return Err(BackendError::HostKeyRejected(format!(
+                                "MISMATCH_MITM|{host_key_id}|{algorithm}|{expected_fingerprint}|{presented_fingerprint}"
+                            )));
+                        }
+                        HostKeyStatus::Trusted => {}
+                    }
+                }
+                return Err(BackendError::Connection(format!(
+                    "{}:{} (via {}) -> {e}",
+                    profile.host, profile.port, bastion.host
+                )));
+            }
+        };
+
+        let authed = match &profile.auth {
+            AuthConfig::Password { secret } => session
+                .authenticate_password(&profile.username, secret)
+                .await
+                .map_err(|e| BackendError::PermissionDenied(e.to_string()))?,
+            AuthConfig::PrivateKey {
+                key_path,
+                passphrase,
+            } => {
+                let key = russh_keys::load_secret_key(key_path, passphrase.as_deref())
+                    .map_err(|e| BackendError::PermissionDenied(format!("key load failed: {e}")))?;
+                let key_with_alg = PrivateKeyWithHashAlg::new(Arc::new(key), None)
+                    .map_err(|e| BackendError::PermissionDenied(format!("key hash error: {e}")))?;
+                session
+                    .authenticate_publickey(&profile.username, key_with_alg)
+                    .await
+                    .map_err(|e| BackendError::PermissionDenied(e.to_string()))?
+            }
+            AuthConfig::SshAgent => {
+                return Err(BackendError::Unsupported(
+                    "SSH agent connector will be wired per-OS (OpenSSH pipe / SSH_AUTH_SOCK)".into(),
+                ));
+            }
+        };
+
+        if !authed {
+            return Err(BackendError::PermissionDenied("SSH authentication failed".into()));
+        }
+
+        let sftp = if profile.protocol == lucidfs_vault::Protocol::Ssh {
+            None
+        } else {
+            let ch = session
+                .channel_open_session()
+                .await
+                .map_err(|e| BackendError::Connection(e.to_string()))?;
+            ch.request_subsystem(true, "sftp")
+                .await
+                .map_err(|e| BackendError::Connection(e.to_string()))?;
+            let session_sftp = SftpSession::new(ch.into_stream())
+                .await
+                .map_err(|e| BackendError::Connection(e.to_string()))?;
+            Some(Arc::new(session_sftp))
+        };
+
+        let permits = profile.pool_size.clamp(1, 8) * 4;
+        Ok(Self {
+            session,
+            sftp,
+            concurrency: Arc::new(Semaphore::new(permits)),
+        })
+    }
+
     pub async fn connect(
         profile: &ServerProfile,
         known_hosts: Arc<Mutex<KnownHostsStore>>,

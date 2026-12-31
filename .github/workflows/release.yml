@@ -55,32 +55,47 @@ jobs:
         working-directory: installer
         run: cargo build --release --features tauri/custom-protocol
 
-      - name: Rename installer artifact
+      - name: Rename installer artifact & compute SHA-256
         shell: pwsh
         run: |
           Copy-Item installer/target/release/lucidfs-installer.exe LucidFS-Setup.exe -Force
+          $hash = (Get-FileHash LucidFS-Setup.exe -Algorithm SHA256).Hash.ToLower()
+          "$hash  LucidFS-Setup.exe" | Set-Content -Path LucidFS-Setup.exe.sha256 -Encoding ascii
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v0.1.1' }}
-          name: "LucidFS ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v0.1.1' }}"
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v0.2.0' }}
+          name: "LucidFS ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v0.2.0' }}"
           body: |
-            ## What's New in LucidFS v0.1.1
+            ## What's New in LucidFS v0.2.0
 
-            ### 🌐 Full Multi-Language Support (i18n)
-            - Added a complete, strongly-typed localization system with dedicated locale files (`en`, `fr`).
-            - **English** is now the default language; switch between **English** and **Français** anytime under **Settings → General → Language**.
-            - Instant live synchronization across all open windows (main app and standalone editor).
-            - Translated workspaces, tabs, modals, overlays, context menus, notifications, SSH panel, editor, and custom installer.
+            ### Languages (i18n)
+            - Expanded to **8 major languages**: **English** (default), **Français**, **Español**, **Deutsch**, **Português**, **Italiano**, **日本語**, and **简体中文**.
+            - Clean dropdown language selector under **Settings → General → Language**.
 
-            ### 🛠️ Stability & Fixes
-            - Fixed a release crash when opening the standalone editor window on Windows by creating secondary WebView2 windows safely on the main thread with panic protection.
-            - Added a global panic hook logging unexpected errors to `%LOCALAPPDATA%\LucidFS\crash.log` instead of silently closing the app.
-            - Polished status icons in **LucidFS Setup** (clean check/error icons without background box).
+            ### Sync, Diff & Session Imports
+            - **Real-time folder watch sync** (`Watch live`) in SyncModal to automatically upload local changes.
+            - **Side-by-side text diff** preview between local and remote files before syncing.
+            - One-click imports for **FileZilla** (`sitemanager.xml`), **WinSCP** (HKCU), and **PuTTY** (HKCU) alongside `~/.ssh/config`.
+
+            ### SSH, Cloud & Automation
+            - **ProxyJump / Bastion** multi-hop tunneling in pure Rust with a custom `<Select />` inside the new collapsible **Advanced** section of the SSH connection modal.
+            - Added **SCP** and expanded S3/WebDAV labels (R2, B2, MinIO, GCS, Nextcloud, Azure).
+            - **OAuth2 PKCE** backend helper (`oauth_start_pkce`) for Google Drive, OneDrive, and Dropbox (zero hardcoded client secrets).
+            - **Headless CLI mode** (`--version`, `--help`, `--script <file.lfs>`).
+
+            ### Security, Installer & Windows Integration
+            - **Hardened in-app updater**: strictly locked to `https://github.com/anthonylsc888/LucidFS/releases/download/` and verified against **`LucidFS-Setup.exe.sha256`**.
+            - **Smart Update mode** in **LucidFS Setup** (`Update LucidFS` when launched via `--update` or over an existing installation).
+            - Non-blocking warnings in the connection modal for unencrypted **FTP** and **HTTP** endpoints.
+            - Automatic **Portable mode** when `portable.ini` is placed next to `LucidFS.exe`.
+            - Windows **URL protocol handlers** (`sftp://`, `ssh://`) registration in **Settings → Advanced**.
 
             ---
             Download **`LucidFS-Setup.exe`** below to install or update LucidFS on Windows.
-          files: LucidFS-Setup.exe
+          files: |
+            LucidFS-Setup.exe
+            LucidFS-Setup.exe.sha256

@@ -2512,9 +2512,33 @@ export default function App() {
           void invoke<ServerProfile[]>("ssh_import_config")
             .then((profiles) => {
               setSavedProfiles(profiles);
-              notify("Serveurs importés depuis ~/.ssh/config");
+              notify(t("toast.sshImported"));
             })
-            .catch((err) => notify(`Import ~/.ssh/config : ${String(err)}`));
+            .catch((err) => notify(`${t("common.error")}: ${String(err)}`));
+        }}
+        onImportFileZilla={() => {
+          void invoke<ServerProfile[]>("import_filezilla_sites")
+            .then((profiles) => {
+              setSavedProfiles(profiles);
+              notify("FileZilla sites imported");
+            })
+            .catch((err) => notify(`${t("common.error")}: ${String(err)}`));
+        }}
+        onImportWinScp={() => {
+          void invoke<ServerProfile[]>("import_winscp_sessions")
+            .then((profiles) => {
+              setSavedProfiles(profiles);
+              notify("WinSCP sessions imported");
+            })
+            .catch((err) => notify(`${t("common.error")}: ${String(err)}`));
+        }}
+        onImportPutty={() => {
+          void invoke<ServerProfile[]>("import_putty_sessions")
+            .then((profiles) => {
+              setSavedProfiles(profiles);
+              notify("PuTTY sessions imported");
+            })
+            .catch((err) => notify(`${t("common.error")}: ${String(err)}`));
         }}
       />
 

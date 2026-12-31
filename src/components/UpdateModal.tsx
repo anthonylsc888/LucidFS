@@ -14,6 +14,7 @@ export interface UpdateCheckResult {
   release_url: string | null;
   asset_url: string | null;
   asset_name: string | null;
+  sha256_url?: string | null;
   notes: string | null;
 }
 
@@ -90,6 +91,7 @@ export function UpdateModal({ open, info, onClose, onNotify }: UpdateModalProps)
       await invoke("download_and_install_update", {
         url: info.asset_url,
         fileName: info.asset_name,
+        sha256Url: info.sha256_url ?? null,
       });
     } catch (err) {
       setBusy(false);

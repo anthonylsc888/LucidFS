@@ -3,10 +3,13 @@ import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowRight,
+  Eye,
   FolderOpen,
+  GitCompare,
   Loader2,
   Play,
   RefreshCw,
+  Square,
   Trash2,
   Upload,
   X,
@@ -52,6 +55,52 @@ export function SyncModal({
   const [scanning, setScanning] = useState(false);
   const [running, setRunning] = useState(false);
   const [plan, setPlan] = useState<SyncPlan | null>(null);
+  const [watchId, setWatchId] = useState<string | null>(null);
+  const [diffView, setDiffView] = useState<{
+    relPath: string;
+    localText: string;
+    remoteText: string;
+  } | null>(null);
+
+  const toggleWatch = async () => {
+    if (!sessionId) return;
+    if (watchId) {
+      await invoke("watch_sync_stop", { watchId }).catch(() => {});
+      setWatchId(null);
+      onNotify("Real-time watch stopped");
+      return;
+    }
+    try {
+      const id = await invoke<string>("watch_sync_start", {
+        sessionId,
+        localDir,
+        remoteDir,
+      });
+      setWatchId(id);
+      onNotify("Real-time watch active — local edits auto-upload");
+    } catch (err) {
+      onNotify(`${t("common.error")}: ${String(err)}`);
+    }
+  };
+
+  const openDiff = async (relPath: string) => {
+    if (!sessionId) return;
+    const lp = `${localDir.replace(/[\\/]+$/, "")}\\${relPath.replace(/\//g, "\\")}`;
+    const rp = `${remoteDir.replace(/\/+$/, "")}/${relPath.replace(/^\/+/, "")}`;
+    try {
+      const res = await invoke<{ local_text: string; remote_text: string }>(
+        "diff_local_and_remote",
+        { sessionId, localPath: lp, remotePath: rp }
+      );
+      setDiffView({
+        relPath,
+        localText: res.local_text,
+        remoteText: res.remote_text,
+      });
+    } catch (err) {
+      onNotify(`${t("common.error")}: ${String(err)}`);
+    }
+  };
 
   const pickLocal = async () => {
     const dir = await openDialog({ directory: true, defaultPath: localDir || undefined });
@@ -215,7 +264,29 @@ export function SyncModal({
                 </label>
               </div>
 
-              <div className="flex justify-end">
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  disabled={!sessionId || !localDir.trim() || !remoteDir.trim()}
+                  onClick={() => void toggleWatch()}
+                  className={`flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium disabled:opacity-40 cursor-pointer transition-colors ${
+                    watchId
+                      ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/30"
+                      : "bg-white/[0.05] text-zinc-300 border border-white/[0.08] hover:bg-white/[0.1] hover:text-white"
+                  }`}
+                >
+                  {watchId ? (
+                    <>
+                      <Square className="w-3 h-3" />
+                      Stop watch
+                    </>
+                  ) : (
+                    <>
+                      <Eye className="w-3.5 h-3.5" />
+                      Watch live
+                    </>
+                  )}
+                </button>
                 <button
                   type="button"
                   disabled={scanning || !sessionId}
@@ -259,6 +330,16 @@ export function SyncModal({
                               <Upload className="w-3.5 h-3.5 text-sky-400 shrink-0" />
                             )}
                             <span className="flex-1 truncate text-zinc-200">{act.rel_path}</span>
+                            {!isDel && (
+                              <button
+                                type="button"
+                                onClick={() => void openDiff(act.rel_path)}
+                                title="Side-by-side diff"
+                                className="p-1 rounded text-zinc-500 hover:text-white hover:bg-white/[0.08] cursor-pointer"
+                              >
+                                <GitCompare className="w-3.5 h-3.5" />
+                              </button>
+                            )}
                             <span className="text-[11px] text-zinc-500 tabular-nums shrink-0">
                               {isDel
                                 ? t("common.delete")
@@ -285,6 +366,41 @@ export function SyncModal({
                       </button>
                     </div>
                   )}
+                </div>
+              )}
+
+              {diffView && (
+                <div className="space-y-2 pt-2 border-t border-white/[0.06]">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-medium text-white truncate">
+                      Diff: {diffView.relPath}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setDiffView(null)}
+                      className="text-zinc-500 hover:text-white cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="rounded-lg bg-[#0f0f12] border border-white/[0.06] overflow-hidden">
+                      <div className="px-2.5 py-1 text-[10.5px] font-medium text-zinc-400 border-b border-white/[0.05]">
+                        Local
+                      </div>
+                      <pre className="p-2.5 text-[11px] text-zinc-300 font-mono overflow-auto max-h-48 whitespace-pre-wrap break-words">
+                        {diffView.localText || "—"}
+                      </pre>
+                    </div>
+                    <div className="rounded-lg bg-[#0f0f12] border border-white/[0.06] overflow-hidden">
+                      <div className="px-2.5 py-1 text-[10.5px] font-medium text-zinc-400 border-b border-white/[0.05]">
+                        Remote
+                      </div>
+                      <pre className="p-2.5 text-[11px] text-zinc-300 font-mono overflow-auto max-h-48 whitespace-pre-wrap break-words">
+                        {diffView.remoteText || "—"}
+                      </pre>
+                    </div>
+                  </div>
                 </div>
               )}
             </div>

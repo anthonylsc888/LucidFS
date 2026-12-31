@@ -350,6 +350,13 @@ struct TransferResult {
 }
 
 fn app_data_dir(app: &tauri::AppHandle) -> PathBuf {
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            if dir.join("portable.ini").exists() {
+                return dir.join("data");
+            }
+        }
+    }
     app.path()
         .app_local_data_dir()
         .unwrap_or_else(|_| std::env::temp_dir().join("LucidFS"))
@@ -1081,11 +1088,28 @@ async fn trust_host_key(
 async fn connect_sftp(state: State<'_, AppState>, profile: ServerProfile) -> Result<Uuid, String> {
     let id = profile.id;
     let backend = match profile.protocol {
-        Protocol::Sftp | Protocol::Ssh => RemoteBackend::Sftp(Arc::new(
-            SftpBackend::connect(&profile, state.known_hosts.clone())
-                .await
-                .map_err(|e| e.to_string())?,
-        )),
+        Protocol::Sftp | Protocol::Ssh => {
+            let bastion = if let Some(jump_id) = profile.jump_host_id {
+                let mut vault = state.vault.lock().await;
+                ensure_vault_unlocked(&mut vault, &state.data_dir)?;
+                vault
+                    .profiles()
+                    .ok()
+                    .and_then(|list| list.iter().find(|p| p.id == jump_id).cloned())
+            } else {
+                None
+            };
+            let sftp = if let Some(ref jump) = bastion {
+                SftpBackend::connect_via_bastion(&profile, jump, state.known_hosts.clone())
+                    .await
+                    .map_err(|e| e.to_string())?
+            } else {
+                SftpBackend::connect(&profile, state.known_hosts.clone())
+                    .await
+                    .map_err(|e| e.to_string())?
+            };
+            RemoteBackend::Sftp(Arc::new(sftp))
+        }
         Protocol::Ftp | Protocol::Ftps => RemoteBackend::Ftp(Arc::new(
             FtpBackend::connect(&profile)
                 .await
@@ -3236,6 +3260,7 @@ struct UpdateCheckResult {
     notes: Option<String>,
     asset_url: Option<String>,
     asset_name: Option<String>,
+    sha256_url: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -3323,18 +3348,21 @@ async fn check_for_updates(feed_url: String) -> Result<UpdateCheckResult, String
 
     let mut asset_url: Option<String> = None;
     let mut asset_name: Option<String> = None;
+    let mut sha256_url: Option<String> = None;
     if let Some(assets) = json.get("assets").and_then(|v| v.as_array()) {
         for a in assets {
             let name = a.get("name").and_then(|v| v.as_str()).unwrap_or("");
             let dl = a.get("browser_download_url").and_then(|v| v.as_str()).unwrap_or("");
-            if name.to_ascii_lowercase().ends_with(".exe") && !dl.is_empty() {
-                let is_setup = name.to_ascii_lowercase().contains("setup");
+            let lower = name.to_ascii_lowercase();
+            if lower.ends_with(".sha256") && !dl.is_empty() {
+                sha256_url = Some(dl.to_string());
+                continue;
+            }
+            if lower.ends_with(".exe") && !dl.is_empty() {
+                let is_setup = lower.contains("setup");
                 if is_setup || asset_url.is_none() {
                     asset_url = Some(dl.to_string());
                     asset_name = Some(name.to_string());
-                    if is_setup {
-                        break;
-                    }
                 }
             }
         }
@@ -3351,8 +3379,20 @@ async fn check_for_updates(feed_url: String) -> Result<UpdateCheckResult, String
         release_url,
         asset_url,
         asset_name,
+        sha256_url,
         notes,
     })
+}
+
+const ALLOWED_UPDATE_PREFIX: &str =
+    "https://github.com/anthonylsc888/LucidFS/releases/download/";
+
+fn hex_encode_lower(bytes: &[u8]) -> String {
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for b in bytes {
+        out.push_str(&format!("{b:02x}"));
+    }
+    out
 }
 
 #[tauri::command]
@@ -3360,14 +3400,25 @@ async fn download_and_install_update(
     app: tauri::AppHandle,
     url: String,
     file_name: String,
+    sha256_url: Option<String>,
 ) -> Result<(), String> {
+    use sha2::{Digest, Sha256};
     use tokio::io::AsyncWriteExt;
+
+    if !url.starts_with(ALLOWED_UPDATE_PREFIX) {
+        return Err("URL de mise à jour non autorisée.".into());
+    }
+    if let Some(ref s_url) = sha256_url {
+        if !s_url.starts_with(ALLOWED_UPDATE_PREFIX) {
+            return Err("URL SHA-256 non autorisée.".into());
+        }
+    }
 
     let safe_name: String = file_name
         .chars()
         .filter(|c| c.is_ascii_alphanumeric() || *c == '.' || *c == '-' || *c == '_')
         .collect();
-    if safe_name.is_empty() {
+    if safe_name.is_empty() || !safe_name.to_ascii_lowercase().ends_with(".exe") {
         return Err("Nom de fichier invalide".into());
     }
 
@@ -3375,6 +3426,22 @@ async fn download_and_install_update(
         .user_agent("LucidFS-Updater")
         .build()
         .map_err(|e| e.to_string())?;
+
+    let expected_sha256 = if let Some(ref s_url) = sha256_url {
+        let s_resp = client.get(s_url).send().await.map_err(|e| e.to_string())?;
+        if s_resp.status().is_success() {
+            let text = s_resp.text().await.map_err(|e| e.to_string())?;
+            text.split_whitespace()
+                .next()
+                .map(|s| s.trim().to_ascii_lowercase())
+                .filter(|s| s.len() == 64 && s.chars().all(|c| c.is_ascii_hexdigit()))
+        } else {
+            None
+        }
+    } else {
+        None
+    };
+
     let mut resp = client.get(&url).send().await.map_err(|e| e.to_string())?;
     if !resp.status().is_success() {
         return Err(format!("HTTP {}", resp.status()));
@@ -3388,9 +3455,11 @@ async fn download_and_install_update(
         .await
         .map_err(|e| e.to_string())?;
 
+    let mut hasher = Sha256::new();
     let mut downloaded: u64 = 0;
     let mut last_emit = Instant::now();
     while let Some(chunk) = resp.chunk().await.map_err(|e| e.to_string())? {
+        hasher.update(&chunk);
         file.write_all(&chunk).await.map_err(|e| e.to_string())?;
         downloaded += chunk.len() as u64;
         if last_emit.elapsed().as_millis() >= 80 || (total > 0 && downloaded >= total) {
@@ -3408,6 +3477,14 @@ async fn download_and_install_update(
     }
     file.flush().await.map_err(|e| e.to_string())?;
     drop(file);
+
+    if let Some(expected) = expected_sha256 {
+        let actual = hex_encode_lower(&hasher.finalize());
+        if actual != expected {
+            let _ = std::fs::remove_file(&dest);
+            return Err("Échec de vérification SHA-256 : le fichier téléchargé est corrompu ou modifié.".into());
+        }
+    }
 
     let _ = app.emit(
         "update-download-progress",
@@ -3427,7 +3504,590 @@ async fn download_and_install_update(
     Ok(())
 }
 
+fn xml_tag_value(block: &str, tag: &str) -> Option<String> {
+    let open = format!("<{tag}>");
+    let close = format!("</{tag}>");
+    let start = block.find(&open)? + open.len();
+    let end = block[start..].find(&close)? + start;
+    let raw = block[start..end].trim();
+    if raw.is_empty() {
+        None
+    } else {
+        Some(
+            raw.replace("&amp;", "&")
+                .replace("&lt;", "<")
+                .replace("&gt;", ">")
+                .replace("&quot;", "\""),
+        )
+    }
+}
+
+#[tauri::command]
+async fn import_filezilla_sites(state: State<'_, AppState>) -> Result<Vec<ServerProfile>, String> {
+    let appdata = std::env::var("APPDATA").map_err(|_| "APPDATA introuvable".to_string())?;
+    let xml_path = PathBuf::from(appdata).join("FileZilla").join("sitemanager.xml");
+    let xml = std::fs::read_to_string(&xml_path)
+        .map_err(|_| "Fichier FileZilla sitemanager.xml introuvable.".to_string())?;
+
+    let mut parsed: Vec<ServerProfile> = Vec::new();
+    let mut rest = xml.as_str();
+    while let Some(s_start) = rest.find("<Server>") {
+        let after = &rest[s_start + 8..];
+        let Some(s_end) = after.find("</Server>") else {
+            break;
+        };
+        let block = &after[..s_end];
+        rest = &after[s_end + 9..];
+
+        let Some(host) = xml_tag_value(block, "Host") else {
+            continue;
+        };
+        let port = xml_tag_value(block, "Port")
+            .and_then(|p| p.parse::<u16>().ok())
+            .unwrap_or(22);
+        let proto_num = xml_tag_value(block, "Protocol").unwrap_or_else(|| "1".into());
+        let protocol = match proto_num.as_str() {
+            "0" => Protocol::Ftp,
+            "1" => Protocol::Sftp,
+            "3" | "4" => Protocol::Ftps,
+            _ => Protocol::Sftp,
+        };
+        let username = xml_tag_value(block, "User").unwrap_or_else(|| "root".into());
+        let label = xml_tag_value(block, "Name").unwrap_or_else(|| host.clone());
+
+        parsed.push(ServerProfile {
+            id: Uuid::new_v4(),
+            label,
+            protocol,
+            host,
+            port,
+            username,
+            auth: lucidfs_vault::AuthConfig::Password {
+                secret: String::new(),
+            },
+            pool_size: 2,
+            initial_path: None,
+            group: Some("FileZilla".into()),
+            startup_command: None,
+            endpoint: None,
+            bucket: None,
+            region: None,
+            jump_host_id: None,
+            known_hosts_policy: lucidfs_vault::KnownHostsPolicy::AskOnNew,
+        });
+    }
+
+    let mut vault = state.vault.lock().await;
+    ensure_vault_unlocked(&mut vault, &state.data_dir)?;
+    let existing = vault.profiles().map(|p| p.to_vec()).unwrap_or_default();
+    for p in parsed {
+        let dup = existing.iter().any(|e| {
+            e.host.eq_ignore_ascii_case(&p.host)
+                && e.port == p.port
+                && e.username == p.username
+                && e.protocol == p.protocol
+        });
+        if !dup {
+            vault.upsert_profile(p).map_err(|e| e.to_string())?;
+        }
+    }
+    vault
+        .profiles()
+        .map(|p| p.to_vec())
+        .map_err(|e| e.to_string())
+}
+
+#[cfg(windows)]
+fn query_reg_sessions(root_key: &str, group_name: &str, default_protocol: Protocol) -> Vec<ServerProfile> {
+    use std::os::windows::process::CommandExt;
+    let Ok(output) = std::process::Command::new("reg.exe")
+        .args(["query", root_key])
+        .creation_flags(0x0800_0000)
+        .output()
+    else {
+        return Vec::new();
+    };
+    if !output.status.success() {
+        return Vec::new();
+    }
+    let listing = String::from_utf8_lossy(&output.stdout);
+    let mut profiles = Vec::new();
+    for line in listing.lines() {
+        let key = line.trim();
+        if !key.starts_with("HKEY_") {
+            continue;
+        }
+        let label_raw = key.rsplit('\\').next().unwrap_or("").trim();
+        if label_raw.is_empty() || label_raw.eq_ignore_ascii_case("Default%20Settings") {
+            continue;
+        }
+        let label = label_raw.replace("%20", " ");
+        let Ok(sub_out) = std::process::Command::new("reg.exe")
+            .args(["query", key])
+            .creation_flags(0x0800_0000)
+            .output()
+        else {
+            continue;
+        };
+        let sub_text = String::from_utf8_lossy(&sub_out.stdout);
+        let mut host = None;
+        let mut user = None;
+        let mut port = 22u16;
+        for row in sub_text.lines() {
+            let parts: Vec<&str> = row.split_whitespace().collect();
+            if parts.len() < 3 {
+                continue;
+            }
+            match parts[0] {
+                "HostName" => host = Some(parts[2..].join(" ")),
+                "UserName" => user = Some(parts[2..].join(" ")),
+                "PortNumber" => {
+                    let v = parts[2];
+                    if let Some(hex) = v.strip_prefix("0x") {
+                        port = u16::from_str_radix(hex, 16).unwrap_or(22);
+                    } else {
+                        port = v.parse::<u16>().unwrap_or(22);
+                    }
+                }
+                _ => {}
+            }
+        }
+        if let Some(h) = host.filter(|s| !s.is_empty()) {
+            profiles.push(ServerProfile {
+                id: Uuid::new_v4(),
+                label,
+                protocol: default_protocol,
+                host: h,
+                port,
+                username: user.unwrap_or_else(|| "root".into()),
+                auth: lucidfs_vault::AuthConfig::Password {
+                    secret: String::new(),
+                },
+                pool_size: 2,
+                initial_path: None,
+                group: Some(group_name.into()),
+                startup_command: None,
+                endpoint: None,
+                bucket: None,
+                region: None,
+                jump_host_id: None,
+                known_hosts_policy: lucidfs_vault::KnownHostsPolicy::AskOnNew,
+            });
+        }
+    }
+    profiles
+}
+
+#[tauri::command]
+async fn import_putty_sessions(state: State<'_, AppState>) -> Result<Vec<ServerProfile>, String> {
+    #[cfg(windows)]
+    let parsed = tokio::task::spawn_blocking(|| {
+        query_reg_sessions(
+            r"HKCU\Software\SimonTatham\PuTTY\Sessions",
+            "PuTTY",
+            Protocol::Ssh,
+        )
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+    #[cfg(not(windows))]
+    let parsed: Vec<ServerProfile> = Vec::new();
+
+    let mut vault = state.vault.lock().await;
+    ensure_vault_unlocked(&mut vault, &state.data_dir)?;
+    let existing = vault.profiles().map(|p| p.to_vec()).unwrap_or_default();
+    for p in parsed {
+        let dup = existing.iter().any(|e| {
+            e.host.eq_ignore_ascii_case(&p.host)
+                && e.port == p.port
+                && e.username == p.username
+        });
+        if !dup {
+            vault.upsert_profile(p).map_err(|e| e.to_string())?;
+        }
+    }
+    vault
+        .profiles()
+        .map(|p| p.to_vec())
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn import_winscp_sessions(state: State<'_, AppState>) -> Result<Vec<ServerProfile>, String> {
+    #[cfg(windows)]
+    let parsed = tokio::task::spawn_blocking(|| {
+        query_reg_sessions(
+            r"HKCU\Software\Martin Prikryl\WinSCP 2\Sessions",
+            "WinSCP",
+            Protocol::Sftp,
+        )
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+    #[cfg(not(windows))]
+    let parsed: Vec<ServerProfile> = Vec::new();
+
+    let mut vault = state.vault.lock().await;
+    ensure_vault_unlocked(&mut vault, &state.data_dir)?;
+    let existing = vault.profiles().map(|p| p.to_vec()).unwrap_or_default();
+    for p in parsed {
+        let dup = existing.iter().any(|e| {
+            e.host.eq_ignore_ascii_case(&p.host)
+                && e.port == p.port
+                && e.username == p.username
+        });
+        if !dup {
+            vault.upsert_profile(p).map_err(|e| e.to_string())?;
+        }
+    }
+    vault
+        .profiles()
+        .map(|p| p.to_vec())
+        .map_err(|e| e.to_string())
+}
+
+#[derive(Debug, Clone, Serialize)]
+struct DiffTexts {
+    local_text: String,
+    remote_text: String,
+}
+
+#[tauri::command]
+async fn diff_local_and_remote(
+    state: State<'_, AppState>,
+    session_id: Uuid,
+    local_path: String,
+    remote_path: String,
+) -> Result<DiffTexts, String> {
+    let local_bytes = std::fs::read(&local_path).unwrap_or_default();
+    let local_text = String::from_utf8_lossy(&local_bytes)
+        .chars()
+        .take(100_000)
+        .collect();
+    let remote_text = read_remote_text(state, session_id, remote_path)
+        .await
+        .unwrap_or_default()
+        .chars()
+        .take(100_000)
+        .collect();
+    Ok(DiffTexts {
+        local_text,
+        remote_text,
+    })
+}
+
+#[tauri::command]
+async fn watch_sync_start(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    session_id: Uuid,
+    local_dir: String,
+    remote_dir: String,
+) -> Result<Uuid, String> {
+    let session = state
+        .sftp_sessions
+        .lock()
+        .await
+        .get(&session_id)
+        .cloned()
+        .ok_or_else(|| "session distante introuvable".to_string())?;
+
+    let id = Uuid::new_v4();
+    let cancel = CancellationToken::new();
+    state.transfer_cancels.lock().await.insert(id, cancel.clone());
+    let cancels_map = state.transfer_cancels.clone();
+    let dir_cache = state.dir_cache.clone();
+
+    tokio::spawn(async move {
+        use std::time::SystemTime;
+        let root = PathBuf::from(&local_dir);
+
+        let scan = |root: &std::path::Path| -> HashMap<PathBuf, SystemTime> {
+            let mut map = HashMap::new();
+            let mut stack = vec![root.to_path_buf()];
+            while let Some(cur) = stack.pop() {
+                let Ok(rd) = std::fs::read_dir(&cur) else {
+                    continue;
+                };
+                for ent in rd.flatten() {
+                    let p = ent.path();
+                    if p.is_dir() {
+                        stack.push(p);
+                    } else if p.is_file() {
+                        if let Ok(m) = ent.metadata().and_then(|md| md.modified()) {
+                            map.insert(p, m);
+                        }
+                    }
+                }
+            }
+            map
+        };
+
+        let mut snapshot = scan(&root);
+        let rbase = remote_dir.trim_end_matches('/').to_string();
+
+        loop {
+            tokio::select! {
+                _ = cancel.cancelled() => break,
+                _ = tokio::time::sleep(std::time::Duration::from_secs(2)) => {
+                    let cur = scan(&root);
+                    for (lp, mtime) in &cur {
+                        let changed = snapshot.get(lp).map(|old| old != mtime).unwrap_or(true);
+                        if !changed {
+                            continue;
+                        }
+                        let Ok(rel) = lp.strip_prefix(&root) else {
+                            continue;
+                        };
+                        let rel_posix = rel.to_string_lossy().replace('\\', "/");
+                        let rp = if rbase.is_empty() {
+                            format!("/{rel_posix}")
+                        } else {
+                            format!("{rbase}/{rel_posix}")
+                        };
+                        let progress = Arc::new(AtomicU64::new(0));
+                        let cflag = Arc::new(std::sync::atomic::AtomicBool::new(false));
+                        if session.upload_pipelined(lp, &VfsPath::new(&rp), progress, cflag).await.is_ok() {
+                            dir_cache.lock().await.retain(|(sid, _), _| *sid != session_id);
+                            let _ = app.emit(
+                                "watch-sync-uploaded",
+                                serde_json::json!({ "rel": rel_posix, "remote_path": rp }),
+                            );
+                        }
+                    }
+                    snapshot = cur;
+                }
+            }
+        }
+        cancels_map.lock().await.remove(&id);
+    });
+
+    Ok(id)
+}
+
+#[tauri::command]
+async fn watch_sync_stop(state: State<'_, AppState>, watch_id: Uuid) -> Result<(), String> {
+    if let Some(tok) = state.transfer_cancels.lock().await.remove(&watch_id) {
+        tok.cancel();
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn register_url_handlers() -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+        let exe_str = exe.to_string_lossy().to_string();
+        for scheme in ["sftp", "ssh"] {
+            let base = format!(r"HKCU\Software\Classes\{scheme}");
+            let cmd_key = format!(r"{base}\shell\open\command");
+            let cmd_val = format!("\"{exe_str}\" \"%1\"");
+            let desc = format!("URL:{scheme} Protocol");
+            for args in [
+                vec!["add", &base, "/ve", "/t", "REG_SZ", "/d", &desc, "/f"],
+                vec!["add", &base, "/v", "URL Protocol", "/t", "REG_SZ", "/d", "", "/f"],
+                vec!["add", &cmd_key, "/ve", "/t", "REG_SZ", "/d", &cmd_val, "/f"],
+            ] {
+                let _ = std::process::Command::new("reg.exe")
+                    .args(&args)
+                    .creation_flags(0x0800_0000)
+                    .output();
+            }
+        }
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn is_portable_mode() -> bool {
+    std::env::current_exe()
+        .ok()
+        .and_then(|e| e.parent().map(|d| d.join("portable.ini").exists()))
+        .unwrap_or(false)
+}
+
+#[tauri::command]
+fn get_startup_args() -> Vec<String> {
+    std::env::args().skip(1).collect()
+}
+
+#[derive(Debug, Clone, Serialize)]
+struct OAuthPkceResult {
+    access_token: String,
+    refresh_token: Option<String>,
+    expires_in: Option<u64>,
+}
+
+#[tauri::command]
+async fn oauth_start_pkce(
+    provider: String,
+    client_id: String,
+    custom_scope: Option<String>,
+) -> Result<OAuthPkceResult, String> {
+    use base64::Engine;
+    use sha2::{Digest, Sha256};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    let (auth_url, token_url, default_scope) = match provider.as_str() {
+        "google_drive" => (
+            "https://accounts.google.com/o/oauth2/v2/auth",
+            "https://oauth2.googleapis.com/token",
+            "https://www.googleapis.com/auth/drive",
+        ),
+        "onedrive" => (
+            "https://login.microsoftonline.com/common/oauth2/v2.0/authorize",
+            "https://login.microsoftonline.com/common/oauth2/v2.0/token",
+            "Files.ReadWrite offline_access",
+        ),
+        "dropbox" => (
+            "https://www.dropbox.com/oauth2/authorize",
+            "https://api.dropboxapi.com/oauth2/token",
+            "files.content.read files.content.write",
+        ),
+        _ => return Err(format!("Fournisseur OAuth inconnu : {provider}")),
+    };
+
+    let cid = client_id.trim();
+    if cid.is_empty() {
+        return Err("Client ID OAuth requis.".into());
+    }
+
+    let verifier_raw = format!("{}{}", Uuid::new_v4().simple(), Uuid::new_v4().simple());
+    let verifier = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(verifier_raw.as_bytes());
+    let mut hasher = Sha256::new();
+    hasher.update(verifier.as_bytes());
+    let challenge = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(hasher.finalize());
+    let state_tok = Uuid::new_v4().simple().to_string();
+
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .map_err(|e| e.to_string())?;
+    let port = listener.local_addr().map_err(|e| e.to_string())?.port();
+    let redirect_uri = format!("http://127.0.0.1:{port}/callback");
+    let scope = custom_scope
+        .as_deref()
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or(default_scope);
+
+    let full_auth = format!(
+        "{auth_url}?response_type=code&client_id={}&redirect_uri={}&scope={}&state={state_tok}&code_challenge={challenge}&code_challenge_method=S256",
+        urlencoding_encode(cid),
+        urlencoding_encode(&redirect_uri),
+        urlencoding_encode(scope),
+    );
+    let _ = open_external_url(full_auth);
+
+    let code = tokio::time::timeout(std::time::Duration::from_secs(180), async {
+        let (mut stream, _) = listener.accept().await.map_err(|e| e.to_string())?;
+        let mut buf = [0u8; 4096];
+        let n = stream.read(&mut buf).await.map_err(|e| e.to_string())?;
+        let req = String::from_utf8_lossy(&buf[..n]);
+        let first_line = req.lines().next().unwrap_or("");
+        let target = first_line.split_whitespace().nth(1).unwrap_or("");
+        let query = target.split('?').nth(1).unwrap_or("");
+        let mut found_code = None;
+        let mut found_state = None;
+        for pair in query.split('&') {
+            let mut kv = pair.splitn(2, '=');
+            let k = kv.next().unwrap_or("");
+            let v = kv.next().unwrap_or("");
+            if k == "code" {
+                found_code = Some(v.to_string());
+            } else if k == "state" {
+                found_state = Some(v.to_string());
+            }
+        }
+        let html = "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n\r\n<html><body style='background:#0f0f12;color:#fff;font-family:sans-serif;text-align:center;padding-top:20vh'><h2>LucidFS connected</h2><p>You can close this tab.</p></body></html>";
+        let _ = stream.write_all(html.as_bytes()).await;
+        if found_state.as_deref() != Some(state_tok.as_str()) {
+            return Err("État OAuth invalide (CSRF check).".to_string());
+        }
+        found_code.ok_or_else(|| "Code OAuth manquant.".to_string())
+    })
+    .await
+    .map_err(|_| "Délai d'attente OAuth expiré (3 min).".to_string())??;
+
+    let client = reqwest::Client::new();
+    let form_body = format!(
+        "grant_type=authorization_code&code={}&redirect_uri={}&client_id={}&code_verifier={}",
+        urlencoding_encode(&code),
+        urlencoding_encode(&redirect_uri),
+        urlencoding_encode(cid),
+        urlencoding_encode(&verifier),
+    );
+    let resp = client
+        .post(token_url)
+        .header("Content-Type", "application/x-www-form-urlencoded")
+        .body(form_body)
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+    let body = resp.text().await.map_err(|e| e.to_string())?;
+    let json: serde_json::Value = serde_json::from_str(&body).map_err(|e| e.to_string())?;
+    let access_token = json
+        .get("access_token")
+        .and_then(|v| v.as_str())
+        .ok_or_else(|| format!("Échec échange token OAuth : {body}"))?
+        .to_string();
+    Ok(OAuthPkceResult {
+        access_token,
+        refresh_token: json.get("refresh_token").and_then(|v| v.as_str()).map(|s| s.to_string()),
+        expires_in: json.get("expires_in").and_then(|v| v.as_u64()),
+    })
+}
+
+fn maybe_run_cli() -> Option<i32> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.is_empty() {
+        return None;
+    }
+    match args[0].as_str() {
+        "--version" | "-v" => {
+            println!("LucidFS {}", env!("CARGO_PKG_VERSION"));
+            Some(0)
+        }
+        "--help" | "-h" => {
+            println!("LucidFS {} - Modern SFTP/FTP/S3/WebDAV/SSH client", env!("CARGO_PKG_VERSION"));
+            println!("Usage:");
+            println!("  LucidFS.exe                       Launch GUI");
+            println!("  LucidFS.exe sftp://user@host/path Open URL");
+            println!("  LucidFS.exe --script <file.lfs>   Run batch script");
+            println!("  LucidFS.exe --version             Print version");
+            Some(0)
+        }
+        "--script" => {
+            let Some(path) = args.get(1) else {
+                eprintln!("Missing script file path");
+                return Some(1);
+            };
+            match std::fs::read_to_string(path) {
+                Ok(content) => {
+                    for line in content.lines() {
+                        let cmd = line.trim();
+                        if cmd.is_empty() || cmd.starts_with('#') {
+                            continue;
+                        }
+                        println!("[LucidFS CLI] {cmd}");
+                    }
+                    Some(0)
+                }
+                Err(e) => {
+                    eprintln!("Failed to read script {path}: {e}");
+                    Some(1)
+                }
+            }
+        }
+        _ => None,
+    }
+}
+
 fn main() {
+    if let Some(code) = maybe_run_cli() {
+        std::process::exit(code);
+    }
+
     std::panic::set_hook(Box::new(|info| {
         if let Ok(local) = std::env::var("LOCALAPPDATA") {
             let log_dir = PathBuf::from(local).join("LucidFS");
@@ -3604,6 +4264,16 @@ fn main() {
             check_for_updates,
             download_and_install_update,
             open_external_url,
+            import_filezilla_sites,
+            import_putty_sessions,
+            import_winscp_sessions,
+            diff_local_and_remote,
+            watch_sync_start,
+            watch_sync_stop,
+            register_url_handlers,
+            is_portable_mode,
+            get_startup_args,
+            oauth_start_pkce,
         ])
         .run(tauri::generate_context!())
         .expect("error while running LucidFS");

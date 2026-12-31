@@ -14,8 +14,9 @@ import {
   Zap,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { LOCALES, useI18n } from "../lib/i18n";
+import { LOCALES, useI18n, type LocaleId } from "../lib/i18n";
 import { applyTheme, getStoredThemeId, THEMES, type ThemeId } from "../lib/themes";
+import { Select } from "./Select";
 
 export interface AppSettings {
   pool_size: number;
@@ -315,25 +316,20 @@ export function SettingsView({
                     title={t("settings.general.language")}
                     description={t("settings.general.languageDesc")}
                   >
-                    <div className="flex items-center gap-1 p-0.5 rounded-lg bg-white/[0.05] border border-white/[0.08]">
-                      {LOCALES.map((opt) => (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          onClick={() => {
-                            setLocale(opt.id);
-                            setSavedFlash(true);
-                            window.setTimeout(() => setSavedFlash(false), 1200);
-                          }}
-                          className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
-                            locale === opt.id
-                              ? "bg-white text-[#0f0f12]"
-                              : "text-zinc-400 hover:text-white"
-                          }`}
-                        >
-                          {opt.label}
-                        </button>
-                      ))}
+                    <div className="w-40">
+                      <Select<LocaleId>
+                        value={locale}
+                        options={LOCALES.map((opt) => ({
+                          value: opt.id,
+                          label: opt.label,
+                        }))}
+                        onChange={(next) => {
+                          setLocale(next);
+                          setSavedFlash(true);
+                          window.setTimeout(() => setSavedFlash(false), 1200);
+                        }}
+                        fullWidth
+                      />
                     </div>
                   </SettingRow>
 
@@ -825,6 +821,23 @@ export function SettingsView({
                       checked={form.auto_check_updates}
                       onChange={(v) => persist({ ...form, auto_check_updates: v })}
                     />
+                  </SettingRow>
+
+                  <SettingRow
+                    title="URL protocol handlers (sftp://, ssh://)"
+                    description="Register LucidFS in Windows to open sftp:// and ssh:// links directly."
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void invoke("register_url_handlers")
+                          .then(() => onNotify("Registered sftp:// and ssh:// handlers"))
+                          .catch((err) => onNotify(`${t("common.error")}: ${String(err)}`));
+                      }}
+                      className={actionBtnClass}
+                    >
+                      Register
+                    </button>
                   </SettingRow>
 
                   <SettingRow

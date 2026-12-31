@@ -1,6 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
 import { AnimatePresence, motion } from "framer-motion";
 import {
+  AlertTriangle,
+  ChevronRight,
   FileInput,
   LogIn,
   Monitor,
@@ -51,15 +53,18 @@ interface LoginModalProps {
   onDeleteProfile: (id: string) => Promise<void>;
   onOpenLocalShell?: (shell: "powershell" | "wsl") => void;
   onImportSshConfig?: () => void;
+  onImportFileZilla?: () => void;
+  onImportWinScp?: () => void;
+  onImportPutty?: () => void;
 }
 
 const FILE_PROTOCOL_OPTIONS: SelectOption<Protocol>[] = [
   { value: "SFTP", label: "SFTP" },
+  { value: "SCP", label: "SCP" },
   { value: "FTP", label: "FTP" },
   { value: "FTPS", label: "FTPS (TLS)" },
-  { value: "S3", label: "S3 / R2 / MinIO" },
-  { value: "WebDAV", label: "WebDAV / Nextcloud" },
-  { value: "SCP", label: "SCP (bientôt)", disabled: true },
+  { value: "S3", label: "S3 / R2 / B2 / MinIO / GCS" },
+  { value: "WebDAV", label: "WebDAV / Nextcloud / Azure" },
 ];
 
 const SSH_PROTOCOL_OPTIONS: SelectOption<Protocol>[] = [
@@ -127,6 +132,9 @@ export function LoginModal({
   onDeleteProfile,
   onOpenLocalShell,
   onImportSshConfig,
+  onImportFileZilla,
+  onImportWinScp,
+  onImportPutty,
 }: LoginModalProps) {
   const { t } = useI18n();
   const defaultProto: Protocol = mode === "ssh" ? "SSH" : "SFTP";
@@ -147,6 +155,8 @@ export function LoginModal({
   const [endpoint, setEndpoint] = useState("");
   const [bucket, setBucket] = useState("");
   const [region, setRegion] = useState("auto");
+  const [jumpHostId, setJumpHostId] = useState("");
+  const [advancedOpen, setAdvancedOpen] = useState(false);
   const [saveModalOpen, setSaveModalOpen] = useState(false);
 
   const handleBackdropClick = () => {
@@ -188,6 +198,7 @@ export function LoginModal({
     setEndpoint("");
     setBucket("");
     setRegion("auto");
+    setJumpHostId("");
   };
 
   const selectProfile = (p: ServerProfile) => {
@@ -242,6 +253,7 @@ export function LoginModal({
     endpoint: endpoint.trim() || undefined,
     bucket: bucket.trim() || undefined,
     region: region.trim() || undefined,
+    jump_host_id: jumpHostId || undefined,
     known_hosts_policy: "ask_on_new",
   });
 
@@ -389,12 +401,12 @@ export function LoginModal({
                     </div>
                   )}
 
-                  {mode === "ssh" && (onOpenLocalShell || onImportSshConfig) && (
+                  {(onOpenLocalShell || onImportSshConfig || onImportFileZilla || onImportWinScp || onImportPutty) && (
                     <div className="mt-auto pt-3 border-t border-white/[0.06] space-y-1">
                       <div className="px-2.5 pb-1 text-[11px] font-medium text-zinc-500">
                         {t("login.quick")}
                       </div>
-                      {onOpenLocalShell && (
+                      {mode === "ssh" && onOpenLocalShell && (
                         <>
                           <button
                             type="button"
@@ -420,7 +432,7 @@ export function LoginModal({
                           </button>
                         </>
                       )}
-                      {onImportSshConfig && (
+                      {mode === "ssh" && onImportSshConfig && (
                         <button
                           type="button"
                           onClick={onImportSshConfig}
@@ -428,6 +440,36 @@ export function LoginModal({
                         >
                           <FileInput className="w-3.5 h-3.5 shrink-0" />
                           <span>{t("login.importSshConfig")}</span>
+                        </button>
+                      )}
+                      {mode === "ssh" && onImportPutty && (
+                        <button
+                          type="button"
+                          onClick={onImportPutty}
+                          className="w-full flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs text-zinc-400 hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer"
+                        >
+                          <FileInput className="w-3.5 h-3.5 shrink-0" />
+                          <span>Import PuTTY</span>
+                        </button>
+                      )}
+                      {mode !== "ssh" && onImportFileZilla && (
+                        <button
+                          type="button"
+                          onClick={onImportFileZilla}
+                          className="w-full flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs text-zinc-400 hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer"
+                        >
+                          <FileInput className="w-3.5 h-3.5 shrink-0" />
+                          <span>Import FileZilla</span>
+                        </button>
+                      )}
+                      {mode !== "ssh" && onImportWinScp && (
+                        <button
+                          type="button"
+                          onClick={onImportWinScp}
+                          className="w-full flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs text-zinc-400 hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer"
+                        >
+                          <FileInput className="w-3.5 h-3.5 shrink-0" />
+                          <span>Import WinSCP</span>
                         </button>
                       )}
                     </div>
@@ -450,6 +492,19 @@ export function LoginModal({
                       align="left"
                       fullWidth
                     />
+                    {protocol === "FTP" && (
+                      <div className="mt-2 flex items-center gap-1.5 text-[11px] text-amber-400">
+                        <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                        <span>FTP is unencrypted — prefer FTPS or SFTP for sensitive servers.</span>
+                      </div>
+                    )}
+                    {(protocol === "WebDAV" || protocol === "S3") &&
+                      endpoint.trim().toLowerCase().startsWith("http://") && (
+                        <div className="mt-2 flex items-center gap-1.5 text-[11px] text-amber-400">
+                          <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                          <span>Unencrypted HTTP endpoint — recommended only on local networks (NAS / MinIO).</span>
+                        </div>
+                      )}
                   </div>
 
                   {(protocol === "S3" || protocol === "WebDAV") && (
@@ -561,16 +616,67 @@ export function LoginModal({
                   </div>
 
                   {mode === "ssh" && (
-                    <div>
-                      <label className="block text-xs text-zinc-400 mb-1.5">
-                        {t("login.startupCmd")}
-                      </label>
-                      <input
-                        value={startupCommand}
-                        onChange={(e) => setStartupCommand(e.target.value)}
-                        placeholder="cd /var/www && ls"
-                        className="w-full px-3 py-2 rounded-xl bg-white/[0.04] border border-white/10 text-sm text-white placeholder:text-zinc-600 outline-none focus:border-white/25"
-                      />
+                    <div className="space-y-2">
+                      <button
+                        type="button"
+                        onClick={() => setAdvancedOpen((v) => !v)}
+                        className="flex items-center gap-1.5 text-xs font-medium text-zinc-400 hover:text-zinc-200 transition-colors cursor-pointer select-none"
+                      >
+                        <ChevronRight
+                          className={`w-3.5 h-3.5 transition-transform duration-150 ${
+                            advancedOpen ? "rotate-90" : ""
+                          }`}
+                        />
+                        <span>Advanced</span>
+                      </button>
+
+                      <AnimatePresence initial={false}>
+                        {advancedOpen && (
+                          <motion.div
+                            initial={{ height: 0, opacity: 0 }}
+                            animate={{ height: "auto", opacity: 1 }}
+                            exit={{ height: 0, opacity: 0 }}
+                            transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+                            className="overflow-hidden"
+                          >
+                            <div className="space-y-3 pt-1">
+                              <div>
+                                <label className="block text-xs text-zinc-400 mb-1.5">
+                                  {t("login.startupCmd")}
+                                </label>
+                                <input
+                                  value={startupCommand}
+                                  onChange={(e) => setStartupCommand(e.target.value)}
+                                  placeholder="cd /var/www && ls"
+                                  className="w-full px-3 py-2 rounded-xl bg-white/[0.04] border border-white/10 text-sm text-white placeholder:text-zinc-600 outline-none focus:border-white/25"
+                                />
+                              </div>
+                              {profiles.some((p) => p.protocol === "ssh" && p.id !== selectedId) && (
+                                <div>
+                                  <label className="block text-xs text-zinc-400 mb-1.5">
+                                    Jump Host / Bastion <span className="text-zinc-600">(optional)</span>
+                                  </label>
+                                  <Select
+                                    value={jumpHostId}
+                                    options={[
+                                      { value: "", label: "Direct (no bastion)" },
+                                      ...profiles
+                                        .filter((p) => p.protocol === "ssh" && p.id !== selectedId)
+                                        .map((p) => ({
+                                          value: p.id,
+                                          label: `${p.label || p.host} (${p.username}@${p.host}:${p.port})`,
+                                        })),
+                                    ]}
+                                    onChange={setJumpHostId}
+                                    align="left"
+                                    fullWidth
+                                  />
+                                </div>
+                              )}
+                            </div>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
                     </div>
                   )}
 
